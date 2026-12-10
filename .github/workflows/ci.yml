@@ -20,3 +20,5 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm run build
+      # ponytail: dist/ is committed so consumers can install from GitHub with --ignore-scripts; move to a registry if this gets in the way.
+      - run: git diff --exit-code -- dist
