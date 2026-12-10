@@ -24,4 +24,4 @@ pnpm install
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
 
-Install from GitHub: `pnpm add github:glitch-trading/glitch-charting`. The `prepare` script builds `dist/` on install.
+Install from GitHub: `pnpm add github:glitch-trading/glitch-charting#<commit>`. `dist/` is committed so installs need no build scripts. Run `pnpm build` and commit `dist/` with every source change; CI fails when it is stale.
