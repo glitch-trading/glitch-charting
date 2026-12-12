@@ -21,3 +21,4 @@ export type Bar = {
     volume: number | null;
 };
 export type Values = (number | null)[];
+export declare function candleBars(candles: Candle[]): Bar[];
