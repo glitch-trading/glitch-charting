@@ -19,13 +19,10 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...
   return element
 }
 
-// ---- pure helpers ----
-
 const CHANNEL = String.raw`(\d{1,3}(?:\.\d+)?)`
 const RGB_COMMA = new RegExp(String.raw`^rgba?\(\s*${CHANNEL}\s*,\s*${CHANNEL}\s*,\s*${CHANNEL}\s*(?:,\s*[\d.]+%?\s*)?\)$`)
 const RGB_SPACE = new RegExp(String.raw`^rgba?\(\s*${CHANNEL}\s+${CHANNEL}\s+${CHANNEL}\s*(?:/\s*[\d.]+%?\s*)?\)$`)
 
-// <input type=color> only accepts #rrggbb. Alpha is dropped: the picker cannot show it.
 export function toHex(color: string): string | null {
   const value = color.trim().toLowerCase()
   if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(value)) return value.slice(0, 7)
@@ -37,13 +34,11 @@ export function toHex(color: string): string | null {
   return `#${channels.map(c => Math.round(c).toString(16).padStart(2, "0")).join("")}`
 }
 
-// Alpha of a colour in 0..1: #rrggbbaa, rgb(... / a) and rgba(..., a), with percentages. Opaque when absent.
 export function toAlpha(color: string): number {
   const value = color.trim().toLowerCase()
   if (/^#[0-9a-f]{8}$/.test(value)) return Math.round(parseInt(value.slice(7), 16) / 255 * 100) / 100
   const inner = /^rgba?\((.*)\)$/.exec(value)?.[1]
   if (!inner) return 1
-  // Alpha is the part after "/" (space syntax) or a fourth comma-separated value; three channels alone are opaque.
   const parts = inner.includes("/") ? inner.split("/") : inner.split(",")
   const raw = inner.includes("/") ? parts[1] : parts.length === 4 ? parts[3] : undefined
   if (raw === undefined) return 1
@@ -52,14 +47,12 @@ export function toAlpha(color: string): number {
   if (!(alpha >= 0 && alpha <= 1)) throw new Error(`alpha out of range in ${color}`)
   return alpha
 }
-// #rrggbb plus alpha as #rrggbbaa, which canvas and CSS both read. Opaque colours stay six digits.
 export function withAlpha(hex: string, alpha: number): string {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`expected #rrggbb, got ${hex}`)
   if (!(alpha >= 0 && alpha <= 1)) throw new Error(`alpha must be 0 to 1, got ${alpha}`)
   return alpha >= 1 ? hex : `${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`
 }
 
-// Invalid input returns null so the caller can flag it; clamping would apply a value the user never typed.
 export function readNumber(raw: string, min: number, max: number, integer = false): number | null {
   if (raw.trim() === "") return null
   const value = Number(raw)
@@ -68,8 +61,6 @@ export function readNumber(raw: string, min: number, max: number, integer = fals
   return value
 }
 
-// Chart.update* spread the patch over the stored object, so a field `current` has and `target` lacks
-// must be sent as an explicit undefined, or it survives the "restore".
 export function restorePatch<T extends object, K extends keyof T>(target: T, current: T, fixed: readonly K[]): Partial<Omit<T, K>> {
   const skip: readonly PropertyKey[] = fixed
   const source = target as Record<string, unknown>
@@ -78,7 +69,6 @@ export function restorePatch<T extends object, K extends keyof T>(target: T, cur
   return patch as Partial<Omit<T, K>>
 }
 
-// datetime-local has no zone; the dialog edits UTC so a saved layout reads the same everywhere.
 export const toUtcInput = (ms: number) => new Date(ms).toISOString().slice(0, 19)
 export function fromUtcInput(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(value)) return null
@@ -116,15 +106,11 @@ export function lineStyleName(style: LineStyle) {
   }
 }
 
-// Tools whose geometry fills a shape in the drawing colour; drawings.geometry() only recolours those shapes.
-// price_range, date_price_range and the positions fill with up/down colours, so a fill setting would do nothing there.
 const POSITIONS: ReadonlySet<DrawingType> = new Set<DrawingType>(["long_position", "short_position"])
 export const FILL_TOOLS: ReadonlySet<DrawingType> = new Set<DrawingType>([
   "rectangle", "ellipse", "circle", "triangle", "rotated_rectangle", "parallel_channel", "regression_trend", "flat_top_bottom", "disjoint_channel",
   "fib_channel", "fib_fan", "gann_box", "gannbox_square", "gannbox_fixed", "xabcd", "cypher_pattern", "head_shoulders", "triangle_pattern", "projection",
 ])
-
-// ---- dialog shell ----
 
 export type DialogTab = { label: string; body: HTMLElement }
 export type DialogActions = { onOk(): void; onCancel?(): void }
@@ -178,7 +164,6 @@ export function openDialog(host: HTMLElement, title: string, tabs: DialogTab[], 
   }
   const ok = () => {
     if (done) return
-    // Invalid fields were never applied; closing now would silently keep the last valid value.
     const invalid = panels.findIndex(panel => panel.querySelector('[aria-invalid="true"]'))
     if (invalid >= 0) {
       select(invalid)
@@ -189,7 +174,6 @@ export function openDialog(host: HTMLElement, title: string, tabs: DialogTab[], 
     done = true
     finish()
   }
-  // Escape fires "cancel" then "close"; the browser may skip a prevented cancel, so "close" is the one place it is handled.
   dialog.addEventListener("close", () => cancel())
 
   select(0)
@@ -198,8 +182,6 @@ export function openDialog(host: HTMLElement, title: string, tabs: DialogTab[], 
   ;(panels[0]!.querySelector<HTMLElement>(FIELDS) ?? dialog.querySelector<HTMLElement>(".gc-dialog-ok")!).focus()
   return { close() { done = true; finish() } }
 }
-
-// ---- form controls ----
 
 const NEUTRAL = "#808080"
 
@@ -230,7 +212,6 @@ function choice<T extends string>(options: readonly (readonly [T, string])[], va
   return element
 }
 
-// An integer select with a leading "Default" entry, which clears the field instead of guessing the engine's default.
 function sizeChoice(sizes: readonly number[], value: number | undefined, onPick: (value: number | undefined) => void, label?: string) {
   const all = value === undefined || sizes.includes(value) ? sizes : [...sizes, value].sort((a, b) => a - b)
   const options: (readonly [string, string])[] = [["", t("Default")], ...all.map(size => [String(size), String(size)] as const)]
@@ -244,7 +225,6 @@ function checkbox(checked: boolean, onToggle: (checked: boolean) => void, label?
   return input
 }
 
-// A native colour input has no alpha, so an opacity slider rides along. Fill rows pass alpha: false (they have their own).
 function colorField(initial: Picked, onPick: (color: string) => void, label?: string, alpha = true) {
   const input = h("input", { type: "color", className: "gc-dialog-color", "aria-label": label })
   input.value = initial.hex
@@ -260,7 +240,6 @@ function colorField(initial: Picked, onPick: (color: string) => void, label?: st
   return h("span", { className: "gc-dialog-colorpair" }, input, range)
 }
 
-// Resolves var(), light-dark() and named colours the way the chart sees them, so the picker opens on the real colour.
 type Picked = { hex: string; alpha: number }
 function resolveColor(host: HTMLElement, css: string): Picked {
   const probe = h("span", { hidden: true })
@@ -280,15 +259,12 @@ const pickerValue = (host: HTMLElement, color: string | undefined, fallback: str
 
 const panel = (...children: Child[]) => h("div", { className: "gc-dialog-form" }, ...children)
 
-// ---- indicator settings ----
-
 export function openIndicatorSettings(host: HTMLElement, chart: Chart, uid: string) {
   const snapshot = chart.state.indicators
   const original = snapshot.find(item => item.uid === uid)
   if (!original) throw new Error(`no indicator ${uid}`)
   const definition = indicator(original.id)
   let edited: IndicatorInstance = structuredClone(original)
-  // Previews skip undo history; Ok records the whole edit as one step.
   const update = (patch: Partial<IndicatorInstance>) => {
     edited = { ...edited, ...patch }
     chart.setState({ indicators: snapshot.map(item => item.uid === uid ? edited : item) }, { history: false })
@@ -310,12 +286,10 @@ export function openIndicatorSettings(host: HTMLElement, chart: Chart, uid: stri
     row(t("Source"), choice(SOURCES.map(source => [source, source] as const), edited.source ?? "close", source => update({ source: source === "close" ? undefined : source }))),
   )
 
-  // Outputs are fixed by the definition, so an empty series lists their keys without real bars.
   const outputs = computeIndicator(original.id, [], original.params, original.symbol === undefined ? undefined : [])
   const palette = THEME_DEFAULTS.palette
   const style = panel(...outputs.map((output, i) => {
     const plot = edited.plots?.[output.key]
-    // Approximation: the chart hands out palette slots across every plot in a pane, so this is the likely colour, not a guaranteed one.
     const slot = i % palette.length
     const label = t(output.label)
     return row(label,
@@ -336,12 +310,9 @@ export function openIndicatorSettings(host: HTMLElement, chart: Chart, uid: stri
   })
 }
 
-// ---- drawing settings ----
-
 const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32]
 const MAX_LEVELS = 24
 const LEVEL_MIN = -10, LEVEL_MAX = 10
-// Prices only need to be finite; the bound keeps the input's min/max meaningful.
 const PRICE_LIMIT = 1e15
 
 export function openDrawingSettings(host: HTMLElement, chart: Chart, id: string) {
@@ -415,7 +386,6 @@ export function openDrawingSettings(host: HTMLElement, chart: Chart, id: string)
     tabs.push({ label: t("Levels"), body: panel(list, h("div", { className: "gc-dialog-controls" }, add, reset)) })
   }
 
-  // Freehand and polyline tools carry up to MAX_POINTS anchors: a field per point is not an editor anyone wants.
   if (!isVariable(type)) {
     const setPoint = (i: number, patch: { time?: number; price?: number }) => update({ points: edited.points.map((point, j) => j === i ? { ...point, ...patch } : point) })
     tabs.push({ label: t("Coordinates"), body: panel(...original.points.map((point, i) => {
@@ -433,14 +403,11 @@ export function openDrawingSettings(host: HTMLElement, chart: Chart, id: string)
   return openDialog(host, t(tool(type).label), tabs, {
     onOk() {
       chart.setState({ drawings: snapshot }, { history: false })
-      // updateDrawing always records an undo step, so skip it when nothing changed.
       if (JSON.stringify(edited) !== JSON.stringify(original)) chart.updateDrawing(id, restorePatch(edited, original, ["id", "type"]))
     },
     onCancel() { chart.setState({ drawings: snapshot }, { history: false }) },
   })
 }
-
-// ---- chart settings ----
 
 type ThemeColor = Exclude<keyof ChartTheme, "palette" | "font">
 type ScaleState = Pick<ChartState, "invert" | "priceMode" | "volume">
@@ -462,7 +429,6 @@ export function openChartSettings(host: HTMLElement, chart: Chart, current: { th
     }, label))
 
   const symbol = panel(color("up", t("Up colour")), color("down", t("Down colour")))
-  // Blue/orange reads apart under the common red-green deficiencies, where the default green/red does not.
   const presets = [["default", t("Green / red")], ["colorblind", t("Blue / orange")]] as const
   symbol.prepend(row(t("Preset"), choice(presets, theme.up === COLOR_BLIND.up && theme.down === COLOR_BLIND.down ? "colorblind" : "default", preset => {
     const { up: _up, down: _down, ...rest } = theme

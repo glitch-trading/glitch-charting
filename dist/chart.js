@@ -21,7 +21,6 @@ export const CHART_STYLES = [
     { style: "point_figure", label: "Point & figure" },
     { style: "range", label: "Range" },
 ];
-// Price an indicator reads as its "close". Most indicators are close-based, so this is the TradingView-style source input.
 export const SOURCES = ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"];
 const sourceValue = (bar, source) => {
     switch (source) {
@@ -39,7 +38,6 @@ const sourceValue = (bar, source) => {
     }
 };
 export const DEFAULT_STATE = { style: "candles", priceMode: "linear", volume: true, magnet: false, invert: false, drawingsHidden: false, magnetMode: "strong", indicators: [], drawings: [] };
-// Saved state comes from storage the host or user controls: reject anything unexpected rather than guess.
 export function parseState(value) {
     if (typeof value !== "object" || value === null)
         throw new Error("chart state must be an object");
@@ -63,7 +61,6 @@ export function parseState(value) {
         const instance = entry;
         if (!instance || typeof instance.uid !== "string" || typeof instance.id !== "string" || typeof instance.visible !== "boolean")
             throw new Error("indicator needs uid, id and visible");
-        // computeIndicator validates the id and every parameter against the definition.
         const needsSymbol = indicator(instance.id).needs === "symbol";
         if (needsSymbol !== (typeof instance.symbol === "string" && instance.symbol !== ""))
             throw new Error(`${instance.id} ${needsSymbol ? "needs" : "takes no"} symbol`);
@@ -103,12 +100,8 @@ export function parseState(value) {
         drawingsHidden: item.drawingsHidden, indicators, drawings: item.drawings.map(parseDrawing),
     };
 }
-// cross/dot/arrow change how the pointer looks; eraser deletes the drawing clicked; measure and zoom are one-shot
-// gestures that return to the previous mode when done.
 export const POINTER_MODES = ["cross", "dot", "arrow", "eraser", "measure", "zoom"];
-// Each colour resolves from a `--gc-*` custom property, then this default. light-dark() follows the host's color-scheme.
 export const THEME_DEFAULTS = {
-    // Grid is decoration: faint enough that it is not noticed at a glance. Text keeps 4.5:1 on both backgrounds.
     background: "light-dark(#ffffff, #0f1115)", text: "light-dark(#3d4250, #b2b5be)", grid: "light-dark(rgb(42 46 57 / 0.07), rgb(240 243 250 / 0.06))",
     crosshair: "light-dark(#6a6d78, #50535e)",
     up: "light-dark(#089981, #089981)", down: "light-dark(#f23645, #f23645)",
@@ -119,7 +112,6 @@ const COLOR_KEYS = ["background", "text", "grid", "crosshair", "up", "down"];
 const COLLAPSED = 24, MIN_AXIS = 56, MAX_AXIS = 140, TIME_HEIGHT = 26, SEPARATOR = 4, HANDLE = 5;
 export class Chart {
     #canvas;
-    // Crosshair lives on its own layer so a plain mouse move repaints only that, not every candle and indicator.
     #overlay;
     #octx;
     #latestVisible = true;
@@ -149,10 +141,8 @@ export class Chart {
     #tool = null;
     #pending = null;
     #selected = null;
-    // Drawings selected alongside the primary one (Shift+click, or the rest of its group).
     #extra = new Set();
     #hovered = null;
-    // Modifier keys from the latest pointer event: Shift constrains angles, Ctrl/Cmd flips the magnet while editing.
     #mods = { shift: false, ctrl: false };
     #clipboard = null;
     #maximized = undefined;
@@ -161,7 +151,6 @@ export class Chart {
     #restMode = "cross";
     #ruler = null;
     #zoomBox = null;
-    // Whole-state snapshots: style, scale, indicators and drawings all undo together, newest last.
     #undo = [];
     #redo = [];
     #frame = 0;
@@ -179,7 +168,6 @@ export class Chart {
         this.#overlay = document.createElement("canvas");
         this.#overlay.setAttribute("aria-hidden", "true");
         this.#overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
-        // The overlay is positioned over the canvas, so the container must be a containing block.
         if (getComputedStyle(container).position === "static")
             container.style.position = "relative";
         container.append(this.#canvas, this.#overlay);
@@ -231,7 +219,6 @@ export class Chart {
     get selected() { return this.#state.drawings.find(item => item.id === this.#selected) ?? null; }
     get selection() { return this.#selected ? [this.#selected, ...this.#extra] : []; }
     #isSelected(id) { return id === this.#selected || this.#extra.has(id); }
-    // Shift+click adds or removes one drawing; plain clicks on a grouped drawing select its whole group.
     selectDrawings(ids) {
         const known = new Set(this.#state.drawings.map(item => item.id));
         const missing = ids.filter(id => !known.has(id));
@@ -269,7 +256,6 @@ export class Chart {
         else
             this.#view = { ...this.#view, right: following ? this.#bars.length - 1 + offset : timeToIndex(this.#bars, rightTime, this.#step) };
     }
-    // Every change is undoable unless history is false (undo/redo themselves, and the host's initial load).
     setState(patch, { history = true } = {}) {
         const next = parseState({ ...this.#state, ...patch });
         if (history && JSON.stringify(next) !== JSON.stringify(this.#state))
@@ -309,7 +295,6 @@ export class Chart {
             const bars = source && source !== "close" ? this.#bars.map(bar => ({ ...bar, close: sourceValue(bar, source) })) : this.#bars;
             if (item.symbol === undefined)
                 return [item.uid, computeIndicator(item.id, bars, item.params)];
-            // The second series may not be loaded yet (or was removed): the indicator draws nothing until it is.
             const series = this.#compare.find(entry => entry.label === item.symbol);
             return [item.uid, series ? computeIndicator(item.id, bars, item.params, bars.map(bar => closeAt(series.bars, bar.time))) : []];
         }));
@@ -350,7 +335,6 @@ export class Chart {
     }
     stayInDrawingMode = false;
     #syncedTime = null;
-    // Style applied to each new drawing of a tool, e.g. from a template marked as default.
     drawingDefaults = {};
     #collapsed = new Set();
     #samples = [];
@@ -412,7 +396,6 @@ export class Chart {
         const { hidden: _, ...rest } = drawing;
         this.#commit(this.#state.drawings.map(item => item === drawing ? hidden ? { ...rest, hidden: true } : rest : item));
     }
-    // A copy offset by a few bars so it is visibly separate from the original. Returns the new id.
     cloneDrawing(id, offsetBars = 0) {
         const drawing = this.#drawing(id);
         const copy = { ...drawing, id: crypto.randomUUID(), points: drawing.points.map(point => ({ ...point, time: point.time + offsetBars * this.#step })) };
@@ -420,7 +403,6 @@ export class Chart {
         this.#select(copy.id);
         return copy.id;
     }
-    // Later in the list draws on top.
     reorderDrawing(id, where) {
         const list = [...this.#state.drawings];
         const index = list.indexOf(this.#drawing(id));
@@ -434,14 +416,12 @@ export class Chart {
     pasteDrawing() {
         if (!this.#clipboard)
             return null;
-        // Each paste lands a few bars right of the last one, so repeated pastes fan out instead of stacking.
         const copy = { ...this.#clipboard, id: crypto.randomUUID(), points: this.#clipboard.points.map(point => ({ ...point, time: point.time + 3 * this.#step })) };
         this.#clipboard = copy;
         this.#commit([...this.#state.drawings, copy]);
         this.#select(copy.id);
         return copy.id;
     }
-    // Move a drawing by whole bars and pixels-worth of price; used by the arrow keys.
     nudgeDrawing(id, bars, pixels) {
         const drawing = this.#drawing(id);
         const main = this.#panes[0];
@@ -451,7 +431,6 @@ export class Chart {
         const priceShift = yToPrice(main.view, main.top, main.height, y + pixels) - drawing.points[0].price;
         this.#commit(this.#state.drawings.map(item => item === drawing ? { ...item, points: moveDrawing(item, bars * this.#step, priceShift) } : item));
     }
-    // Returns a function that removes it again.
     addPrimitive(primitive) {
         if (typeof primitive.draw !== "function")
             throw new Error("primitive needs a draw(context) function");
@@ -462,7 +441,6 @@ export class Chart {
             this.#invalidate();
         };
     }
-    // Primitives call this when their own data changes.
     invalidate() { this.#invalidate(); }
     #primitiveContext(theme) {
         const main = this.#panes[0];
@@ -501,7 +479,6 @@ export class Chart {
         }
         return null;
     }
-    // Give one pane the whole height (double-click), or restore the split. null is the price pane.
     toggleCollapse(uid) {
         if (!this.#state.indicators.some(item => item.uid === uid))
             throw new Error(`no indicator ${uid}`);
@@ -535,21 +512,17 @@ export class Chart {
         this.#manualPrice = null;
         this.#invalidate();
     }
-    // Opening view: the most recent bars at a readable width, not the whole history squeezed into the plot.
     showLatest(bars = 150) {
         const spacing = Math.max(4, Math.min(12, this.#plotWidth / bars));
         this.#view = { spacing, right: this.#bars.length - 1 + Math.round(60 / spacing) };
         this.#manualPrice = null;
         this.#invalidate();
     }
-    // Back to the opening view: latest bars, automatic price scale, no maximized pane.
     reset() {
         this.#maximized = undefined;
         this.#manualPrice = null;
         this.showLatest();
     }
-    // Show the bars between two times (epoch ms), clamped to the data, with a little room on the right.
-    // Shows another chart's crosshair time here (null clears it). The local pointer always wins.
     setCrosshairTime(time) {
         if (time !== null && !Number.isFinite(time))
             throw new Error(`crosshair time must be finite, got ${time}`);
@@ -558,15 +531,12 @@ export class Chart {
         this.#syncedTime = time;
         this.#invalidate("overlay");
     }
-    // Visible span as times, for lining up charts whose bars differ.
     get visibleTimeRange() {
         if (!this.#bars.length)
             return null;
         const { from, to } = visibleRange(this.#view, this.#plotWidth);
         return { from: indexToTime(this.#bars, from, this.#step), to: indexToTime(this.#bars, to, this.#step) };
     }
-    // Shows exactly this time span edge to edge, including empty space past the last bar. Used to mirror another
-    // chart; setVisibleRange is the one for people, with its margin and clamping to the data.
     setVisibleTimeRange(from, to) {
         if (!(from < to))
             throw new Error(`visible range needs from < to, got ${from} and ${to}`);
@@ -657,9 +627,7 @@ export class Chart {
         this.#selected = id;
         this.#options.onSelect?.(this.selected);
     }
-    // Hidden probes let the browser resolve var() chains, light-dark() and any colour syntax into something canvas accepts.
     #probes = null;
-    // Resolving colours forces style work, so do it once and again only when the page's theme can have changed.
     #themeCache = null;
     #theme() {
         if (this.#themeCache)
@@ -699,7 +667,6 @@ export class Chart {
             font: fixed.font ?? read("font").fontFamily,
         };
     }
-    // Call after changing --gc-* variables on an element the observer does not watch.
     refreshTheme() {
         this.#themeCache = null;
         this.#invalidate();
@@ -709,7 +676,6 @@ export class Chart {
         this.#themeCache = null;
         this.#invalidate();
     }
-    // Lay out panes top to bottom and autoscale each one over the visible bars.
     #layout(theme) {
         const visible = this.#state.indicators.filter(item => item.visible);
         const paneOf = (item) => item.pane ?? indicator(item.id).pane;
@@ -718,7 +684,6 @@ export class Chart {
         weights[0] = this.#weights.get(null) ?? 3;
         if (this.#maximized !== undefined && (this.#maximized === null || own.some(item => item.uid === this.#maximized)))
             [null, ...own.map(item => item.uid)].forEach((uid, i) => { weights[i] = uid === this.#maximized ? 1 : 0; });
-        // Collapsed panes keep a strip for their legend; the rest share what is left by weight.
         const collapsed = weights.map((_, i) => i > 0 && this.#maximized === undefined && this.#collapsed.has(own[i - 1].uid));
         const total = weights.reduce((sum, w, i) => sum + (collapsed[i] ? 0 : w), 0) || 1;
         const available = this.#height - TIME_HEIGHT - SEPARATOR * own.length - COLLAPSED * collapsed.filter(Boolean).length;
@@ -728,7 +693,6 @@ export class Chart {
         const colored = (uid) => {
             const plots = this.#state.indicators.find(item => item.uid === uid)?.plots ?? {};
             return (this.#outputs.get(uid) ?? []).flatMap(output => {
-                // Colour slots are taken even by hidden plots, so hiding one never recolours its siblings.
                 const color = plots[output.key]?.color ?? theme.palette[colorIndex++ % theme.palette.length];
                 return plots[output.key]?.hidden ? [] : [{ output, color, width: plots[output.key]?.width ?? 1.5, uid }];
             });
@@ -763,7 +727,6 @@ export class Chart {
             }
             return { label: series.label, color: series.color ?? theme.palette[(theme.palette.length - 1 - i + theme.palette.length) % theme.palette.length], values, ratio };
         });
-        // Price never touches the pane edge; with volume on, candles stay clear of the volume band at the bottom.
         const margins = { top: 0.1, bottom: this.#state.volume ? 0.3 : 0.08 };
         const mainView = { ...this.#manualPrice ? { ...this.#manualPrice, base } : autoscale(min, max, this.#state.priceMode, base, margins), invert: this.#state.invert };
         let top = 0;
@@ -792,13 +755,10 @@ export class Chart {
             }
             const view = definition.range ? { min: definition.range[0], max: definition.range[1], mode: "linear", base: 1 }
                 : autoscale(lo, hi, "linear", 1, { top: 0.1, bottom: 0.1 });
-            // A collapsed pane draws nothing but its legend, so it keeps no plots or levels.
             panes.push({ uid: item.uid, top, height, view, outputs: collapsed[i + 1] ? [] : outputs, levels: collapsed[i + 1] ? [] : definition.levels ?? [] });
             top += height;
         });
         this.#panes = panes;
-        // The price axis fits its widest label: the extremes of every pane plus room for the pill padding. Steps of 8px
-        // keep it from twitching as prices tick.
         this.#ctx.font = `12px ${theme.font}`;
         let widest = 0;
         for (const pane of panes)
@@ -883,7 +843,6 @@ export class Chart {
             ctx.restore();
         }
         this.#renderAxes(theme, ticks);
-        // "above" primitives may draw over the price axis (order labels), so they run after it, clipped to the price pane.
         const mainPane = this.#panes[0];
         if (mainPane && this.#primitives.length) {
             ctx.save();
@@ -907,7 +866,6 @@ export class Chart {
     }
     get #timeZone() { return this.#options.timeZone ?? "UTC"; }
     setTimeZone(timeZone) {
-        // Intl throws a RangeError for an unknown zone; surface it before storing.
         new Intl.DateTimeFormat("en-US", { timeZone });
         this.#options = { ...this.#options, timeZone };
         this.#invalidate();
@@ -925,8 +883,6 @@ export class Chart {
         ctx.stroke();
         ctx.restore();
     }
-    // Body width in device pixels: fills the slot when bars are dense, tends to 80% of it as they spread out, and
-    // shares the wick's parity so the wick sits exactly in the middle.
     #bodyPx(dpr) {
         const spacing = this.#view.spacing;
         const wick = Math.max(1, Math.floor(dpr));
@@ -945,7 +901,6 @@ export class Chart {
             max = Math.max(max, this.#bars[i].volume ?? 0);
         if (!max)
             return;
-        // Volume is background context: bottom quarter of the pane, low alpha, same body width as the candles.
         const dpr = window.devicePixelRatio || 1;
         const height = pane.height * 0.2, bottom = pane.top + pane.height;
         const bodyPx = this.#bodyPx(dpr);
@@ -994,8 +949,6 @@ export class Chart {
             case "renko":
             case "line_break":
             case "range": {
-                // Snap to device pixels so bodies and wicks stay crisp at any zoom and devicePixelRatio. The body width is an
-                // odd number of device pixels so the wick sits exactly in its middle. Up and down are drawn as one path each.
                 const dpr = window.devicePixelRatio || 1;
                 const px = (value) => Math.round(value * dpr) / dpr;
                 const wick = Math.max(1, Math.floor(dpr)) / dpr;
@@ -1135,7 +1088,6 @@ export class Chart {
                 return;
             }
             case "kagi": {
-                // Thick (yang) once a line exceeds the previous peak, thin (yin) once it breaks the previous trough.
                 let thick = bars[0] ? bars[0].close >= bars[0].open : true;
                 let peak = -Infinity, trough = Infinity;
                 for (let i = 0; i <= end; i++) {
@@ -1248,7 +1200,6 @@ export class Chart {
         if (preview)
             drafts.push(preview);
         for (const drawing of drafts) {
-            // Hover thickens the line by a pixel so the user can see what a click would pick.
             const hovered = drawing.id === this.#hovered && !this.#isSelected(drawing.id);
             this.#paint(theme, hovered ? { ...drawing, width: drawing.width + 1 } : drawing, this.#shapes(drawing, mapper));
             if (this.#isSelected(drawing.id) || drawing === preview || hovered) {
@@ -1362,7 +1313,6 @@ export class Chart {
             ctx.restore();
         }
     }
-    // The drawing being placed, with the pointer standing in for the next anchor.
     #preview() {
         if (!this.#tool || !this.#pending || !this.#pointer)
             return null;
@@ -1413,8 +1363,6 @@ export class Chart {
             ctx.fillText(tick.label, x, this.#height - TIME_HEIGHT / 2);
         }
         ctx.font = `12px ${theme.font}`;
-        // Last visible value of every line plot, in its colour on the axis. Labels that would overlap a previous one in
-        // the same pane are skipped rather than stacked, so the axis stays readable with many plots.
         const index = Math.min(this.#bars.length - 1, Math.floor(visibleRange(this.#view, width).to));
         for (const pane of this.#panes) {
             const taken = [];
@@ -1436,7 +1384,6 @@ export class Chart {
             const color = last.close >= last.open ? theme.up : theme.down;
             if (y >= main.top && y <= main.top + main.height) {
                 this.#hline(y, color, [1, 2]);
-                // While the newest bar is still forming, count down to its close under the price.
                 const remaining = last.time + this.#step - Date.now();
                 const countdown = remaining > 0 && remaining <= this.#step ? clock(remaining) : null;
                 this.#axisLabel(width, y, this.#priceLabel(main.view, last.close), color, "#ffffff", undefined, countdown);
@@ -1448,7 +1395,6 @@ export class Chart {
     #priceLabel(view, price) {
         return view.mode === "percent" ? `${formatPrice(toDisplay(view, price), 2)}%` : formatPrice(price, this.#precision);
     }
-    // Filled pill on the price axis; an optional second line (the bar-close countdown) hangs below.
     #axisLabel(x, y, text, fill, ink, ctx = this.#ctx, sub = null) {
         const h = sub ? 34 : 20, top = Math.round(y - 10);
         ctx.fillStyle = fill;
@@ -1490,7 +1436,6 @@ export class Chart {
             ctx.globalAlpha = 1;
         }
         ctx.save();
-        // Arrow mode shows only the axis labels; dot mode marks the point instead of drawing lines.
         if (this.#mode === "arrow" || this.#mode === "dot")
             ctx.globalAlpha = 0;
         if (this.#mode === "dot") {
@@ -1521,7 +1466,6 @@ export class Chart {
         }
         this.#timePill(theme, x, indexToTime(this.#bars, index, this.#step));
     }
-    // Another chart's crosshair, mirrored here: the time line and its pill, no price line since prices differ.
     #renderSyncedCrosshair(theme, time) {
         const index = Math.max(0, Math.min(this.#bars.length - 1, timeToIndex(this.#bars, time, this.#step)));
         const x = this.#x(index);
@@ -1544,7 +1488,6 @@ export class Chart {
         const text = formatTime(time, this.#timeZone, this.#step < 86_400_000);
         ctx.font = `12px ${theme.font}`;
         const w = ctx.measureText(text).width + 16;
-        // Mask the time ticks beside the pill so its text never collides with theirs.
         ctx.fillStyle = theme.background;
         ctx.fillRect(x - w / 2 - 40, this.#height - TIME_HEIGHT + 1, w + 80, TIME_HEIGHT - 1);
         ctx.fillStyle = theme.crosshair;
@@ -1559,7 +1502,6 @@ export class Chart {
         if (!this.#options.onCrosshair)
             return;
         const hovered = this.#crosshairIndex();
-        // A crosshair mirrored from another chart also drives the legend, as if hovering that bar.
         const synced = hovered === null && this.#syncedTime !== null && this.#bars.length
             ? Math.max(0, Math.min(this.#bars.length - 1, Math.round(timeToIndex(this.#bars, this.#syncedTime, this.#step)))) : null;
         const index = hovered ?? synced ?? this.#bars.length - 1;
@@ -1582,10 +1524,8 @@ export class Chart {
             }),
         });
     }
-    // Magnet snaps the pointer to the nearest OHLC value of the bar under it, in the main pane only.
     #snap(pointer) {
         const main = this.#panes[0];
-        // Holding Ctrl/Cmd while drawing or dragging a point flips the magnet for that gesture.
         const editing = !!this.#tool || this.#drag?.kind === "point";
         const magnet = editing && this.#mods.ctrl ? !this.#state.magnet : this.#state.magnet;
         if (!magnet || !main || pointer.y > main.top + main.height)
@@ -1600,7 +1540,6 @@ export class Chart {
             return pointer;
         return { x: this.#x(index), y };
     }
-    // With Shift held, the new point keeps to 0°, 45° or 90° from `from` in screen space.
     #anchor(pointer, from) {
         const main = this.#panes[0];
         let p = this.#snap(pointer);
@@ -1617,7 +1556,6 @@ export class Chart {
         const rect = this.#canvas.getBoundingClientRect();
         return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     }
-    // Selected drawing's handles win over bodies; later drawings sit on top.
     #hit(p) {
         const main = this.#panes[0];
         if (!main || p.y > main.top + main.height || p.x > this.#plotWidth)
@@ -1664,7 +1602,6 @@ export class Chart {
             return;
         if (this.#tool && p.x <= this.#plotWidth && p.y <= main.top + main.height) {
             const anchor = this.#anchor(p, this.#pending?.at(-1));
-            // A double-click lands two presses on one spot; the second must not add a duplicate anchor.
             const last = this.#pending?.at(-1);
             if (!(last && isVariable(this.#tool) && this.#downAt && Math.hypot(p.x - this.#downAt.x, p.y - this.#downAt.y) < 3))
                 this.#pending = [...this.#pending ?? [], anchor];
@@ -1679,7 +1616,6 @@ export class Chart {
         const inPlot = p.x <= this.#plotWidth && p.y <= this.#height - TIME_HEIGHT;
         if (this.#ruler && this.#mode !== "measure")
             this.#ruler = null;
-        // Shift+click anywhere starts a quick measurement, as in other terminals.
         if (inPlot && (this.#mode === "measure" || (event.shiftKey && !this.#hit(p)))) {
             if (this.#mode !== "measure") {
                 this.#mode = "measure";
@@ -1722,7 +1658,6 @@ export class Chart {
         }
         const hit = this.#hit(p);
         if (hit) {
-            // Ctrl/Cmd-dragging a drawing's body drags a fresh copy and leaves the original where it was.
             if (event.shiftKey && hit.point === null) {
                 const ids = this.selection;
                 this.selectDrawings(ids.includes(hit.id) ? ids.filter(id => id !== hit.id) : [...ids, hit.id]);
@@ -1736,7 +1671,6 @@ export class Chart {
                 this.selectDrawings([hit.id, ...group]);
             }
             else if (this.#selected !== hit.id) {
-                // Clicking another member of the selection makes it primary without dropping the rest.
                 const rest = this.selection.filter(id => id !== hit.id);
                 this.selectDrawings([hit.id, ...rest]);
             }
@@ -1762,17 +1696,14 @@ export class Chart {
             this.#pending = null;
             return;
         }
-        // Long freehand strokes keep every other anchor until they fit the cap.
         while (this.#pending.length > MAX_POINTS)
             this.#pending = this.#pending.filter((_, i) => i % 2 === 0);
         const drawing = { ...createDrawing(this.#tool, this.#pending, this.#theme().palette[0], this.#step), ...this.drawingDefaults[this.#tool] };
-        // Drawing while "hide all" is on would add something invisible; showing them again is what the user expects.
         if (this.#state.drawingsHidden)
             this.setState({ drawingsHidden: false }, { history: false });
         this.#pending = null;
         this.#commit([...this.#state.drawings, drawing]);
         this.#select(drawing.id);
-        // Stay-in-drawing mode keeps the tool armed for the next one, as when drawing a series of levels.
         if (this.stayInDrawingMode)
             this.#pending = null;
         else
@@ -1813,7 +1744,6 @@ export class Chart {
         if (drag && main) {
             switch (drag.kind) {
                 case "pan": {
-                    // Keep ~100ms of samples for the fling velocity on release.
                     const now = performance.now();
                     this.#samples.push({ t: now, x: p.x });
                     while (this.#samples.length > 2 && now - this.#samples[0].t > 100)
@@ -1879,7 +1809,6 @@ export class Chart {
         const hovered = hit?.id ?? null;
         const hoverChanged = hovered !== this.#hovered;
         this.#hovered = hovered;
-        // Without a drag, a drawing in progress or a hover change, only the crosshair moved.
         this.#invalidate(drag || this.#pending || hoverChanged ? "all" : "overlay");
     }
     #cursor(p, hit) {
@@ -1903,7 +1832,6 @@ export class Chart {
             return hit ? hit.point === null ? "pointer" : "move" : "none";
         return hit ? hit.point === null ? "pointer" : "move" : "crosshair";
     }
-    // Touch pans carry on with decaying speed, the way native scroll views do. Mouse pans stop where they are released.
     #fling() {
         const first = this.#samples[0], last = this.#samples.at(-1);
         if (!first || !last || last.t - first.t < 10 || matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -1938,7 +1866,6 @@ export class Chart {
         this.#drag = null;
         if (this.#canvas.hasPointerCapture(event.pointerId))
             this.#canvas.releasePointerCapture(event.pointerId);
-        // A measurement stays on screen after release and clears on the next press.
         if (this.#mode === "measure" && this.#ruler) {
             const kept = this.#ruler;
             this.#endGesture();
@@ -1975,8 +1902,6 @@ export class Chart {
         }
         if (this.#tool && FREEHAND.has(this.#tool) && this.#pending)
             this.#place();
-        // Press, drag, release sets the next point at the release, for every multi-point tool: a three-point channel can
-        // start with a drag and finish with a click.
         if (this.#tool && !FREEHAND.has(this.#tool) && this.#pending?.length && this.#downAt && Math.hypot(p.x - this.#downAt.x, p.y - this.#downAt.y) > 5) {
             this.#pending.push(this.#anchor(p, this.#pending.at(-1)));
             this.#downAt = p;
@@ -2004,7 +1929,6 @@ export class Chart {
             this.fit();
         else if (!this.#hit(p)) {
             const pane = this.#panes[this.#paneAt(p.y)];
-            // Ctrl/Cmd+double-click folds an indicator pane to its legend strip; a plain double-click maximises.
             if (pane && pane.uid !== null && (event.ctrlKey || event.metaKey))
                 this.toggleCollapse(pane.uid);
             else if (pane)
@@ -2040,7 +1964,6 @@ export class Chart {
         }
         const hit = this.#hit(p);
         if (hit) {
-            // Right-clicking inside a multi-selection keeps it, so the menu can act on all of it.
             if (!this.#isSelected(hit.id))
                 this.#select(hit.id);
             this.#invalidate();
@@ -2050,8 +1973,6 @@ export class Chart {
         const time = indexToTime(this.#bars, xToIndex(this.#view, this.#plotWidth, p.x), this.#step);
         this.#options.onContextMenu({ ...at, kind: "pane", pane: pane.uid, time, price: yToPrice(pane.view, pane.top, pane.height, p.y) });
     }
-    // Shortcuts follow the common trading-terminal layout: Ctrl/Cmd+arrows zoom and jump, plain arrows step one bar
-    // or nudge the selected drawing, Ctrl+C/V copy and paste it, Alt+I inverts and Alt+R resets the view.
     #key(event) {
         const mod = event.metaKey || event.ctrlKey;
         const key = event.key.toLowerCase();
@@ -2169,7 +2090,6 @@ export class Chart {
     }
 }
 const MINUTE = 60_000;
-// Bar-close countdown: "mm:ss", or "h:mm:ss" past an hour, or "Nd hh:mm" past a day.
 export function clock(ms) {
     if (!(ms >= 0))
         throw new Error(`countdown must be a non-negative duration, got ${ms}`);
@@ -2188,7 +2108,6 @@ export function duration(ms) {
     rest -= hours * 60;
     return sign + ([days && `${days}d`, hours && `${hours}h`, rest && `${rest}m`].filter(Boolean).join(" ") || "0m");
 }
-// One box for every brick-based style: a round number near twice the typical close-to-close move.
 export function brickSize(bars) {
     const moves = [];
     for (let i = Math.max(1, bars.length - 200); i < bars.length; i++)
@@ -2196,7 +2115,6 @@ export function brickSize(bars) {
     const mean = moves.reduce((sum, move) => sum + move, 0) / (moves.length || 1);
     return niceStep(mean * 2 || Math.abs(bars.at(-1)?.close ?? 1) * 0.01 || 1);
 }
-// ponytail: box sizes are derived from the data; expose them as style settings when users ask to tune them.
 export function transform(bars, style) {
     if (bars.length < 2)
         return bars;
@@ -2210,7 +2128,6 @@ export function transform(bars, style) {
         default: return bars;
     }
 }
-// Latest close at or before `time`, so a symbol with sparser bars still lines up with the main series.
 export function closeAt(bars, time) {
     let lo = 0, hi = bars.length - 1, found = -1;
     while (lo <= hi) {

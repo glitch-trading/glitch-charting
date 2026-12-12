@@ -3,13 +3,10 @@ import type { XY } from "./drawings.ts"
 import type { Bar } from "./model.ts"
 import { formatPrice } from "./scale.ts"
 
-// Only what overlays need from a chart, so tests and other hosts can supply their own.
 export type OverlayHost = Pick<Chart, "addPrimitive" | "invalidate">
 export type OverlayHandle<O> = { update(options: Partial<O>): void; remove(): void }
 
 const DAY = 86_400_000
-
-// ---------- validation ----------
 
 function strict(name: string, options: object, allowed: readonly string[]) {
   if (!options || typeof options !== "object") throw new Error(`${name} options must be an object`)
@@ -36,7 +33,6 @@ function inRange(name: string, value: unknown, low: number, high: number, lowOpe
   return n
 }
 const formatters = new Map<string, Intl.DateTimeFormat>()
-// en-CA formats as YYYY-MM-DD, a cheap per-zone calendar-day key. Throws RangeError on an unknown zone.
 function dayFormatter(timeZone: string) {
   let formatter = formatters.get(timeZone)
   if (!formatter) {
@@ -46,7 +42,6 @@ function dayFormatter(timeZone: string) {
   return formatter
 }
 
-// Wraps one primitive in the add/update/remove handle every overlay shares.
 function overlay<O>(chart: OverlayHost, initial: O, validate: (options: O) => O, build: (get: () => O) => Primitive): OverlayHandle<O> {
   let options = validate(initial)
   let remover: (() => void) | null = chart.addPrimitive(build(() => options))
@@ -63,10 +58,7 @@ function overlay<O>(chart: OverlayHost, initial: O, validate: (options: O) => O,
   }
 }
 
-// ---------- drawing helpers ----------
-
 const ratio = () => globalThis.devicePixelRatio || 1
-// A 1 CSS px line lands on whole device pixels: odd device widths need a half-pixel offset to avoid blur.
 function crisp(v: number) {
   const dpr = ratio(), w = Math.max(1, Math.round(dpr))
   return (Math.floor(v * dpr) + (w % 2) / 2) / dpr
@@ -93,13 +85,11 @@ function dash(ctx: CanvasRenderingContext2D, style: LineStyle) {
     }
   }
 }
-// Whole bars inside the fractional visible range, clamped to the data.
 export function visibleIndices(length: number, from: number, to: number): [number, number] | null {
   finite("from", from); finite("to", to)
   const start = Math.max(0, Math.ceil(from)), end = Math.min(length - 1, Math.floor(to))
   return start <= end ? [start, end] : null
 }
-// Decimals the data is quoted in, so derived levels (an average) print like real prices.
 function decimals(bars: readonly Bar[]) {
   let most = 0
   for (const bar of bars.slice(-50)) {
@@ -108,7 +98,6 @@ function decimals(bars: readonly Bar[]) {
   }
   return Math.min(most, 8)
 }
-// Index of the bar containing `time`: the last bar opening at or before it.
 function barAt(bars: readonly Bar[], time: number) {
   let lo = 0, hi = bars.length - 1, found = -1
   while (lo <= hi) {
@@ -117,8 +106,6 @@ function barAt(bars: readonly Bar[], time: number) {
   }
   return found
 }
-
-// ---------- 1. watermark ----------
 
 export type WatermarkOptions = { text: string; subtext?: string; color?: string; opacity?: number }
 const WATERMARK_KEYS = ["text", "subtext", "color", "opacity"] as const
@@ -137,7 +124,6 @@ export function addWatermark(chart: OverlayHost, options: WatermarkOptions) {
     layer: "below",
     draw(c) {
       const o = get(), { ctx } = c
-      // Measure at a reference size, then scale so the text spans at most 80% of the plot.
       ctx.font = c.font(100, 700)
       const measured = ctx.measureText(o.text).width
       if (!measured) return
@@ -157,12 +143,9 @@ export function addWatermark(chart: OverlayHost, options: WatermarkOptions) {
   }))
 }
 
-// ---------- 2. session breaks ----------
-
 export type SessionBreakOptions = { timeZone?: string; color?: string; style?: LineStyle }
 const SESSION_KEYS = ["timeZone", "color", "style"] as const
 
-// Smallest gap between consecutive bars: the bar interval, ignoring weekend and holiday gaps.
 export function barInterval(bars: readonly Bar[]) {
   let step = Infinity
   for (let i = 1; i < Math.min(bars.length, 64); i++) {
@@ -172,8 +155,6 @@ export function barInterval(bars: readonly Bar[]) {
   return step
 }
 
-// Indices of visible bars that open a new calendar day in `timeZone`. Empty for daily or longer bars,
-// where every bar is its own day and a break line would sit between each pair.
 export function dayBoundaries(bars: readonly Bar[], from: number, to: number, timeZone: string): number[] {
   const formatter = dayFormatter(timeZone)
   const range = visibleIndices(bars.length, from, to)
@@ -210,7 +191,6 @@ export function addSessionBreaks(chart: OverlayHost, options: SessionBreakOption
       ctx.globalAlpha = o.color ? 1 : 0.6
       lineWidth(ctx)
       dash(ctx, o.style ?? "dashed")
-      // The break sits on the left edge of the day's first bar, between the two sessions.
       for (const i of indices) {
         const x = c.x(c.bars[i]!.time) - c.barSpacing / 2
         if (x >= 0 && x <= c.plotWidth) vLine(ctx, x, c.top, c.top + c.height)
@@ -219,12 +199,9 @@ export function addSessionBreaks(chart: OverlayHost, options: SessionBreakOption
   }))
 }
 
-// ---------- 3. price lines ----------
-
 export type PriceLineOptions = { previousClose?: boolean; highLow?: boolean; average?: boolean; timeZone?: string }
 const PRICE_LINE_KEYS = ["previousClose", "highLow", "average", "timeZone"] as const
 
-// Close of the last bar on the calendar day before the latest bar's day.
 export function previousDayClose(bars: readonly Bar[], timeZone: string): number | null {
   const formatter = dayFormatter(timeZone)
   if (!bars.length) return null
@@ -296,8 +273,6 @@ export function addPriceLines(chart: OverlayHost, options: PriceLineOptions) {
   }))
 }
 
-// ---------- 4. marks ----------
-
 export const MARK_POSITIONS = ["above", "below"] as const
 export type BarMark = { time: number; label: string; color?: string; text?: string; position?: typeof MARK_POSITIONS[number] }
 export type TimescaleMark = { time: number; label: string; color?: string; text?: string }
@@ -309,7 +284,6 @@ const TIMESCALE_MARK_KEYS = ["time", "label", "color", "text"] as const
 function validateMark(kind: string, mark: BarMark | TimescaleMark, keys: readonly string[]) {
   strict(kind, mark, keys)
   finite(`${kind} time`, mark.time)
-  // Bubbles are sized for one or two glyphs; longer text belongs in `text`.
   if (typeof mark.label !== "string" || mark.label.length < 1 || mark.label.length > 2) throw new Error(`${kind} label must be 1–2 characters`)
   optionalString(`${kind} color`, mark.color)
   optionalString(`${kind} text`, mark.text)
@@ -331,7 +305,6 @@ function validateMarks(o: MarkOptions): MarkOptions {
 
 type Placed = { part: string; mark: BarMark | TimescaleMark; x: number; y: number; r: number; color: string; timescale: boolean }
 
-// One layout feeds draw and hit-testing, so what is clicked is exactly what was drawn.
 function placeMarks(o: MarkOptions, c: PrimitiveContext): Placed[] {
   const out: Placed[] = []
   const r = Math.max(7, Math.min(10, c.barSpacing / 2))
@@ -342,7 +315,6 @@ function placeMarks(o: MarkOptions, c: PrimitiveContext): Placed[] {
     const bar = c.bars[index]!, x = c.x(bar.time)
     if (x < -r || x > c.plotWidth + r) return
     const position = mark.position ?? "above"
-    // Several marks on one bar stack outward instead of overlapping.
     const key = `${index}:${position}`, level = stacks.get(key) ?? 0
     stacks.set(key, level + 1)
     const offset = 4 + r + level * (2 * r + 2)
@@ -366,7 +338,6 @@ export function addMarks(chart: OverlayHost, options: MarkOptions) {
     chart.invalidate()
   }
   const find = (o: MarkOptions, c: PrimitiveContext, p: XY) => {
-    // Last drawn is on top, so search from the end.
     const placed = placeMarks(o, c)
     for (let i = placed.length - 1; i >= 0; i--) {
       const m = placed[i]!
@@ -384,7 +355,6 @@ export function addMarks(chart: OverlayHost, options: MarkOptions) {
         ctx.fillStyle = m.color
         ctx.beginPath()
         if (m.timescale) {
-          // A tag pointing down at the time axis.
           ctx.moveTo(m.x - m.r, m.y - m.r); ctx.lineTo(m.x + m.r, m.y - m.r); ctx.lineTo(m.x + m.r, m.y + m.r * 0.4)
           ctx.lineTo(m.x, m.y + m.r); ctx.lineTo(m.x - m.r, m.y + m.r * 0.4); ctx.closePath()
         } else ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2)
@@ -415,7 +385,6 @@ export function addMarks(chart: OverlayHost, options: MarkOptions) {
       ctx.textAlign = "left"
       ctx.fillText(tip.mark.text, x + pad, y + h / 2)
     },
-    // The chart calls hit on every pointer move and leave when the pointer exits, which together track hover.
     hit(p, c) {
       const m = find(get(), c, p)
       setHovered(m?.part ?? null)
@@ -434,17 +403,13 @@ export function addMarks(chart: OverlayHost, options: MarkOptions) {
   return {
     update(patch: Partial<MarkOptions>) {
       handle.update(patch)
-      // Indices in the part ids refer to the old arrays.
       if (patch.marks || patch.timescaleMarks) hovered = null
     },
     remove: handle.remove,
   }
 }
 
-// ---------- 5. volume profile ----------
-
 export type ProfileRow = { low: number; high: number; up: number; down: number }
-// valueLow/valueHigh are row indices bounding the value area (inclusive).
 export type VolumeProfile = { rows: ProfileRow[]; poc: number; valueLow: number; valueHigh: number }
 
 export function volumeProfile(bars: readonly Bar[], startIndex: number, endIndex: number, rows: number, valueArea: number): VolumeProfile {
@@ -463,7 +428,6 @@ export function volumeProfile(bars: readonly Bar[], startIndex: number, endIndex
     finite(`volume of bar ${i}`, bar.volume)
     const side = bar.close >= bar.open ? "up" : "down"
     const span = bar.high - bar.low
-    // A bar with no range trades at one price: all of it lands in that row.
     if (span <= 0) { out[row(bar.low)]![side] += bar.volume; continue }
     for (let r = row(bar.low); r <= row(bar.high); r++) {
       const overlap = Math.min(bar.high, out[r]!.high) - Math.max(bar.low, out[r]!.low)
@@ -474,7 +438,6 @@ export function volumeProfile(bars: readonly Bar[], startIndex: number, endIndex
   const total = totals.reduce((a, b) => a + b, 0)
   let poc = 0
   for (let i = 1; i < rows; i++) if (totals[i]! > totals[poc]!) poc = i
-  // Grow from the POC towards whichever neighbour holds more volume until the target share is covered.
   let valueLow = poc, valueHigh = poc, covered = totals[poc]!
   while (covered < total * valueArea && (valueLow > 0 || valueHigh < rows - 1)) {
     const below = valueLow > 0 ? totals[valueLow - 1]! : -1
@@ -532,7 +495,6 @@ export function addVolumeProfile(chart: OverlayHost, options: VolumeProfileOptio
       if (!(max > 0)) return
       const width = (right - left) * (o.widthPercent ?? 30) / 100
       const upColor = o.upColor ?? c.theme.up, downColor = o.downColor ?? c.theme.down
-      // Value-area band first, faint, so the histogram reads on top of it.
       const vaTop = c.y(profile.rows[profile.valueHigh]!.high), vaBottom = c.y(profile.rows[profile.valueLow]!.low)
       ctx.globalAlpha = 0.04
       ctx.fillStyle = c.theme.palette[0] ?? c.theme.text
@@ -541,7 +503,6 @@ export function addVolumeProfile(chart: OverlayHost, options: VolumeProfileOptio
         const y0 = c.y(row.high), y1 = c.y(row.low)
         const h = Math.abs(y1 - y0), gap = h > 3 ? 1 : 0
         const top = Math.min(y0, y1) + gap / 2
-        // Rows inside the value area are drawn stronger; the rest fade back.
         ctx.globalAlpha = i >= profile.valueLow && i <= profile.valueHigh ? 0.28 : 0.12
         const upWidth = row.up / max * width, downWidth = row.down / max * width
         ctx.fillStyle = upColor

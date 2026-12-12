@@ -1,7 +1,6 @@
 import { t } from "./i18n.ts"
 import { createTradingChart, type TradingChartHandle, type TradingChartOptions } from "./ui.ts"
 
-// Columns × rows for each layout. Names follow the count and direction: "2h" is two side by side.
 export const MULTI_LAYOUTS = {
   "1": [1, 1], "2h": [2, 1], "2v": [1, 2], "3h": [3, 1], "3v": [1, 3], "4": [2, 2], "6": [3, 2], "8": [4, 2],
 } as const satisfies Record<string, readonly [number, number]>
@@ -11,10 +10,8 @@ export type SyncOption = typeof SYNC_OPTIONS[number]
 
 export type MultiChartOptions = {
   layout: MultiLayout
-  // Options for the chart in each cell. Called again for cells added when the layout grows.
   chart(index: number): TradingChartOptions
   sync?: SyncOption[]
-  // Show the layout picker and sync toggles above the grid.
   toolbar?: boolean
   onLayoutChange?(layout: MultiLayout): void
 }
@@ -45,7 +42,6 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
   container.append(root)
   const charts: TradingChartHandle[] = []
   const cells: HTMLElement[] = []
-  // The chart under the pointer leads; the rest follow. Without this, mirrored range changes would echo back.
   let leader: number | null = null
 
   const followers = (from: number) => charts.filter((_, i) => i !== from)
@@ -168,7 +164,6 @@ function syncLabel(option: SyncOption) {
   }
 }
 
-// Small grid icon drawn from the layout's own columns and rows.
 function layoutGlyph(layout: MultiLayout) {
   const [columns, rows] = MULTI_LAYOUTS[layout]
   const ns = "http://www.w3.org/2000/svg"

@@ -1,9 +1,5 @@
 import type { Bar } from "./model.ts"
 
-// Brick/column outputs: one Bar per brick, line or column. `time` is the source bar at which it reached its
-// final extent. Box-based types (renko, point and figure) build on a grid anchored at the first close.
-
-// Absorbs float error so 0.3 / 0.1 counts as 3 boxes, not 2.
 const EPS = 1e-9
 
 function positive(name: string, value: number, integer = false) {
@@ -12,7 +8,6 @@ function positive(name: string, value: number, integer = false) {
   return value
 }
 
-// Sums source volume until a brick takes it. Stays null while every source volume is null.
 function volumes() {
   let pending: number | null = null
   return {
@@ -35,7 +30,6 @@ export function heikinAshi(bars: Bar[]): Bar[] {
   return out
 }
 
-// Wilder ATR: seeded with the mean of the first `length` true ranges, then smoothed to the last bar.
 function atr(bars: Bar[], length: number) {
   if (bars.length < length) throw new Error(`atrLength ${length} needs at least ${length} bars, got ${bars.length}`)
   const tr = bars.map((b, i) => i === 0 ? b.high - b.low
@@ -45,8 +39,6 @@ function atr(bars: Bar[], length: number) {
   return value
 }
 
-// Traditional close-based renko: continuing needs one box beyond the last brick, reversing needs two
-// (one past the last brick's open). Only completed bricks are emitted.
 export function renko(bars: Bar[], opts: { boxSize: number } | { atrLength: number }): Bar[] {
   if ("boxSize" in opts) positive("boxSize", opts.boxSize)
   else if ("atrLength" in opts) positive("atrLength", opts.atrLength, true)
@@ -80,8 +72,6 @@ export function renko(bars: Bar[], opts: { boxSize: number } | { atrLength: numb
   return out
 }
 
-// Close-based. A reversal must break the extreme of the last `lines` lines (all of them while fewer exist)
-// and is drawn from the last line's open.
 export function lineBreak(bars: Bar[], lines = 3): Bar[] {
   positive("lines", lines, true)
   if (bars.length === 0) return []
@@ -105,10 +95,6 @@ export function lineBreak(bars: Bar[], lines = 3): Bar[] {
   return out
 }
 
-// Close-based. `reversalPct` is in percent (4 = 4%) of the current line's extreme. The first line starts once
-// price moves a full reversal from the first close, so every line spans at least one reversal. The last line
-// is emitted while still in progress. Yang/yin thickness is not represented: a renderer can derive it by
-// comparing each line's close with the extremes of the lines before it.
 export function kagi(bars: Bar[], opts: { reversal: number } | { reversalPct: number }): Bar[] {
   if ("reversal" in opts) positive("reversal", opts.reversal)
   else if ("reversalPct" in opts) positive("reversalPct", opts.reversalPct)
@@ -136,10 +122,6 @@ export function kagi(bars: Bar[], opts: { reversal: number } | { reversalPct: nu
   return out
 }
 
-// Close-based (not high/low). A column of Xs (up) or Os (down) is open = first box, close = last box, so an
-// X column has open = bottom and an O column open = top. The first column starts one box from the first close;
-// a reversal needs `reversal` boxes and starts one box off the prior column's extreme. The last column is
-// emitted while still in progress.
 export function pointAndFigure(bars: Bar[], opts: { boxSize: number; reversal?: number }): Bar[] {
   const box = positive("boxSize", opts.boxSize)
   const reversal = positive("reversal", opts.reversal ?? 3, true)
@@ -177,8 +159,6 @@ export function pointAndFigure(bars: Bar[], opts: { boxSize: number; reversal?: 
   return out
 }
 
-// Close-based: each bar spans exactly `range` from low to high, except the last, which is still forming.
-// A close that jumps several ranges emits one bar per range, all at that source bar's time.
 export function rangeBars(bars: Bar[], range: number): Bar[] {
   positive("range", range)
   if (bars.length === 0) return []

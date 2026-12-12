@@ -2,13 +2,11 @@ import type { ChartTheme, Primitive, PrimitiveContext } from "./chart.ts"
 import type { XY } from "./drawings.ts"
 import { formatPrice } from "./scale.ts"
 
-// Chart-side trading primitives: order lines, position lines and execution arrows, all built on Chart.addPrimitive.
 export type LineStyle = "solid" | "dashed" | "dotted"
 export const LINE_STYLES: readonly LineStyle[] = ["solid", "dashed", "dotted"]
 export type PositionSide = "long" | "short"
 export type ExecutionDirection = "buy" | "sell"
 
-// The slice of Chart these primitives use, so tests and hosts can pass anything that implements it.
 export type PrimitiveHost = { addPrimitive(primitive: Primitive): () => void; invalidate(): void }
 
 export type Box = { id: string; text: string; x: number; y: number; w: number; h: number }
@@ -19,7 +17,6 @@ export const LABEL_PADDING = 6
 export const LABEL_MARGIN = 8
 export const LINE_HIT = 4
 
-// Boxes sit edge to edge, in item order, ending LABEL_MARGIN left of the plot's right edge, centred on y.
 export function layoutLabel(items: readonly { id: string; text: string }[], measure: Measure, plotWidth: number, y: number): Box[] {
   if (!items.length) throw new Error("layoutLabel needs at least one item")
   if (!(plotWidth > 0)) throw new Error(`plotWidth must be a positive number, got ${plotWidth}`)
@@ -43,7 +40,6 @@ export function onLine(p: XY, y: number, plotWidth: number) {
   return p.x >= 0 && p.x <= plotWidth && Math.abs(p.y - y) <= LINE_HIT
 }
 
-// Odd device-pixel widths need a half-pixel offset, or the stroke straddles two rows and blurs.
 export function crisp(y: number, lineWidth = 1, dpr = globalThis.devicePixelRatio || 1) {
   const snapped = Math.round(y * dpr) / dpr
   return Math.round(lineWidth * dpr) % 2 ? snapped + 0.5 / dpr : snapped
@@ -58,7 +54,6 @@ export function dash(style: LineStyle, lineWidth: number): number[] {
   }
 }
 
-// Triangle tip touches the price, body points away from it: buy sits below the price, sell above.
 export function arrowPoints(x: number, y: number, direction: ExecutionDirection, size = 8): XY[] {
   const sign = direction === "buy" ? 1 : direction === "sell" ? -1 : unknownDirection(direction)
   const tip = y + sign * 2, base = tip + sign * size
@@ -89,12 +84,10 @@ function checkColor(color: unknown) { return checkText("color", color, true) }
 function checkFn(name: string, fn: unknown) {
   if (fn !== undefined && typeof fn !== "function") throw new Error(`${name} must be a function`)
 }
-// Plain-JS callers get no type checking, so a misspelt option would silently do nothing.
 function checkKeys(options: object, allowed: readonly string[]) {
   for (const key of Object.keys(options)) if (!allowed.includes(key)) throw new Error(`unknown option "${key}", allowed: ${allowed.join(", ")}`)
 }
 
-// Same grouping and locale as the axis; sub-unit prices keep three significant digits.
 function priceText(price: number) {
   const magnitude = Math.abs(price)
   return formatPrice(price, magnitude >= 1 || magnitude === 0 ? 2 : Math.min(8, 1 - Math.floor(Math.log10(magnitude)) + 2))
@@ -106,7 +99,6 @@ type LineState = {
   format: (price: number) => string; onMove: ((price: number) => void) | undefined
 }
 
-// Shared engine for order and position lines. items() is read on every draw and hit so setters only touch state.
 function mountLine(chart: PrimitiveHost, state: LineState, items: () => LineItem[], fallback: (theme: ChartTheme) => string) {
   let preview: number | null = null
   const shown = () => preview ?? state.price
@@ -316,7 +308,6 @@ export function createExecutionShape(chart: PrimitiveHost, options: ExecutionSha
     text: options.text === undefined ? "" : checkText("text", options.text, false),
     color: options.color === undefined ? undefined : checkColor(options.color),
   }
-  // No hit(): executions are markers only and must never swallow pans over the bars they annotate.
   const primitive: Primitive = {
     layer: "above",
     draw(c) {

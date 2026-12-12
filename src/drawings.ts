@@ -58,7 +58,6 @@ export const TOOLS = [
   { type: "triangle", label: "Triangle", group: "Shapes", points: 3 },
   { type: "arc", label: "Arc", group: "Shapes", points: 3 },
   { type: "curve", label: "Curve", group: "Shapes", points: 3 },
-  // points 0: any number of anchors. Click-placed ones finish on double-click or Enter; freehand ones on release.
   { type: "polyline", label: "Polyline", group: "Shapes", points: 0 },
   { type: "path", label: "Path", group: "Shapes", points: 0 },
   { type: "brush", label: "Brush", group: "Shapes", points: 0 },
@@ -94,36 +93,27 @@ export const TOOLS = [
 export type DrawingType = typeof TOOLS[number]["type"]
 export const tool = (type: DrawingType) => TOOLS.find(item => item.type === type)!
 
-// Positions are placed with one click but stored as entry, target and stop anchors.
 const STORED_POINTS: Partial<Record<DrawingType, number>> = { long_position: 3, short_position: 3 }
 export const storedPoints = (type: DrawingType) => STORED_POINTS[type] ?? tool(type).points
 export const FREEHAND: ReadonlySet<DrawingType> = new Set(["brush", "highlighter"])
 export const isVariable = (type: DrawingType) => tool(type).points === 0
-// A freehand stroke past this many anchors is thinned by the caller; the cap keeps saved layouts bounded.
 export const MAX_POINTS = 2000
 
 export type Drawing = {
   id: string; type: DrawingType; points: Anchor[]
   color: string; width: number; style: LineStyle; text: string; locked: boolean
-  // Hidden drawings keep their place in the list and the layout but are neither drawn nor hit.
   hidden?: boolean
-  // Optional styling from the properties dialog. Absent means the tool's default look.
   fill?: string
-  // Second fill for two-zone tools: the stop zone of a position, or a price range that falls. See TWO_FILL_TOOLS.
   fillDown?: string
   fillOpacity?: number
   extend?: "left" | "right" | "both"
   fontSize?: number
   bold?: boolean
   italic?: boolean
-  // Fibonacci tools: which ratios to draw. Defaults to FIB_LEVELS.
   levels?: number[]
-  // Drawings sharing a group id select and move together.
   group?: string
 }
-// Tools whose two points can be extended past either end.
 export const EXTENDABLE: ReadonlySet<DrawingType> = new Set(["trend_line", "arrow", "info_line", "trend_angle", "parallel_channel", "regression_trend"])
-// Tools that fill with the up/down colours: fill is the target or rising colour, fillDown the stop or falling one.
 export const TWO_FILL_TOOLS: ReadonlySet<DrawingType> = new Set(["long_position", "short_position", "price_range", "date_range", "date_price_range"])
 export const LEVEL_TOOLS: ReadonlySet<DrawingType> = new Set(["fib_retracement", "fib_extension", "fib_channel"])
 
@@ -134,10 +124,8 @@ export const FIB_RADII = [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618]
 export const GANN_BOX = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]
 export const FIB_TREND_TIME = [0, 0.382, 0.5, 0.618, 1, 1.382, 1.618, 2, 2.618, 4.236]
 export const PITCHFAN = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]
-// Gann angles as [price units, time units] per box: 1x1 runs corner to corner, 2x1 rises twice as fast.
 export const GANN_ANGLES = [[1, 8], [1, 4], [1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [8, 1]] as const
 
-// Tools whose `text` the user edits. Their labels are the drawing, so they are also hit targets.
 export const TEXT_TOOLS: ReadonlySet<DrawingType> = new Set<DrawingType>([
   "text", "note", "callout", "price_label", "anchored_text", "anchored_note", "signpost", "balloon", "comment", "arrow_marker",
 ])
@@ -158,7 +146,6 @@ export function createDrawing(type: DrawingType, points: Anchor[], color: string
   return { id: crypto.randomUUID(), type, points: anchors, color, width: type === "highlighter" ? 8 : 2, style: "solid", text: DEFAULT_TEXT[type] ?? "", locked: false }
 }
 
-// Saved layouts come from storage the user controls, so validate every field instead of trusting the shape.
 export function parseDrawing(value: unknown): Drawing {
   if (typeof value !== "object" || value === null) throw new Error("drawing must be an object")
   const allowed = ["id", "type", "points", "color", "width", "style", "text", "locked", "hidden", "group", "fill", "fillDown", "fillOpacity", "extend", "fontSize", "bold", "italic", "levels"]
@@ -202,7 +189,6 @@ export type Shape =
   | { kind: "label"; at: XY; text: string; align: CanvasTextAlign; baseline: CanvasTextBaseline; color?: string; box?: boolean }
   | { kind: "marker"; at: XY; up: boolean }
 
-// Everything the geometry needs from the chart, in pixels.
 export type Mapper = {
   x(time: number): number; y(price: number): number; time(x: number): number
   width: number; height: number; bars: readonly Bar[]
@@ -227,7 +213,6 @@ function rangeLabel(m: Mapper, a: Anchor, b: Anchor, price: boolean, time: boole
 const TAU = Math.PI * 2
 const PHI = (1 + Math.sqrt(5)) / 2
 
-// Curves are drawn as chains of short segments so the renderer and hit-testing need no new shape kind.
 function polyline(points: XY[], thin = false): Shape[] {
   return points.slice(1).map((b, i) => ({ kind: "segment", a: points[i]!, b, thin }))
 }
@@ -239,7 +224,6 @@ function arc(center: XY, rx: number, ry: number, from: number, to: number, steps
   })
 }
 
-// Circular arc from a to b through c; collinear points give the straight segment.
 function arcThrough(a: XY, b: XY, c: XY): XY[] {
   const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y))
   if (Math.abs(d) < 1e-9) return [a, b]
@@ -252,7 +236,6 @@ function arcThrough(a: XY, b: XY, c: XY): XY[] {
   const angle = (p: XY) => Math.atan2(p.y - center.y, p.x - center.x)
   const sweep = (from: number, to: number) => ((to - from) % TAU + TAU) % TAU
   const start = angle(a), forward = sweep(start, angle(b))
-  // Go whichever way round passes through c.
   const span = sweep(start, angle(c)) <= forward ? forward : forward - TAU
   return arc(center, radius, radius, start, start + span, 48)
 }
@@ -286,13 +269,11 @@ function quadratic(from: XY, control: XY, to: XY, steps: number): XY[] {
   })
 }
 
-// A filled arrow whose tip sits on the anchor; dir 1 points right, -1 left.
 function sideArrow(tip: XY, dir: 1 | -1, color: string): Shape {
   const at = (dx: number, dy: number) => ({ x: tip.x - dir * dx, y: tip.y + dy })
   return { kind: "polygon", points: [tip, at(10, -8), at(10, -3), at(22, -3), at(22, 3), at(10, 3), at(10, 8)], fill: color, alpha: 0.9, stroke: true }
 }
 
-// Name each vertex above a swing high and below a swing low.
 function vertexLabels(points: XY[], names: (string | null)[]): Shape[] {
   return points.flatMap((point, i) => {
     const name = names[i]
@@ -307,7 +288,6 @@ const ratioLabel = (from: XY, to: XY, leg: number, base: number): Shape => ({
   kind: "label", at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, text: base ? Math.abs(leg / base).toFixed(3) : "—", align: "center", baseline: "middle", box: true,
 })
 
-// ponytail: caps at 500 repeats; a p0→p1 under a pixel apart would otherwise loop for ever across a wide chart.
 function cycleXs(start: number, next: number, width: number): number[] {
   const step = next - start
   if (Math.abs(step) < 1) return [start]
@@ -316,8 +296,6 @@ function cycleXs(start: number, next: number, width: number): number[] {
   return xs.length ? xs : [start]
 }
 
-// Cumulative typical price times volume over cumulative volume, from bar `from` to the last bar.
-// A missing volume counts as zero; the value stays null until some volume has traded.
 export function anchoredVwap(bars: readonly Bar[], from: number): (number | null)[] {
   let weighted = 0, volume = 0
   return bars.slice(from).map(bar => {
@@ -328,13 +306,11 @@ export function anchoredVwap(bars: readonly Bar[], from: number): (number | null
   })
 }
 
-// The tool's shapes, then the drawing's own styling on top: extension, fill colour and opacity.
 export function geometry(drawing: Drawing, m: Mapper): Shape[] {
   let shapes = baseGeometry(drawing, m)
   if (drawing.extend && EXTENDABLE.has(drawing.type) && drawing.points.length >= 2) {
     const [a, b] = drawing.points.slice(0, 2).map(point => ({ x: m.x(point.time), y: m.y(point.price) })) as [XY, XY]
     const left = drawing.extend !== "right", right = drawing.extend !== "left"
-    // Only the segments that run along the a→b direction get extended (the main line and channel rails).
     shapes = shapes.map(shape => {
       if (shape.kind !== "segment" || shape.thin || shape.dash) return shape
       const along = Math.abs((shape.b.x - shape.a.x) * (b.y - a.y) - (shape.b.y - shape.a.y) * (b.x - a.x)) < 1e-6 * Math.max(1, Math.hypot(b.x - a.x, b.y - a.y) ** 2)
@@ -455,11 +431,9 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       return [{ kind: "polygon", points: [a, b, d, c], fill: color, alpha: 0.1, stroke: false }, { kind: "segment", a, b }, { kind: "segment", a: c, b: d }]
     }
     case "pitchfork": return pitchfork(a, a, b, c)
-    // Schiff starts the median halfway to p1 in price only; modified Schiff halfway in time and price.
     case "schiff_pitchfork": return pitchfork(a, { x: a.x, y: (a.y + b.y) / 2 }, b, c)
     case "modified_schiff": return pitchfork(a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b, c)
     case "inside_pitchfork": {
-      // Andrews median, with tines starting halfway along each handle instead of at p1 and p2.
       const mid = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 }
       const dx = mid.x - a.x, dy = mid.y - a.y
       const upper = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, lower = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }
@@ -479,12 +453,10 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
     case "gann_box":
     case "gannbox_fixed": return gannGrid(a, b, color)
     case "gannbox_square": {
-      // The longer pixel side wins so the box stays square however price and time are scaled.
       const dx = b.x - a.x, dy = b.y - a.y, side = Math.max(Math.abs(dx), Math.abs(dy))
       return gannGrid(a, { x: a.x + (dx < 0 ? -side : side), y: a.y + (dy < 0 ? -side : side) }, color)
     }
     case "fib_fan": {
-      // Speed resistance: rays from p0 through fractions of the p0→p1 box, on its price edge and its time edge.
       const shapes: Shape[] = [{ kind: "polygon", points: [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }], fill: color, alpha: 0.04, stroke: false }]
       for (const level of FIB_FAN) {
         const onPrice = { x: b.x, y: a.y + (b.y - a.y) * level }
@@ -505,7 +477,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       ])]
     }
     case "fib_arcs": {
-      // Half circles centred on p1, opening back toward p0's side of the move.
       const radius = Math.hypot(b.x - a.x, b.y - a.y)
       const from = a.y > b.y ? 0 : Math.PI
       return [{ kind: "segment", a, b, dash: true, thin: true }, ...FIB_FAN.flatMap(level => [
@@ -514,7 +485,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       ])]
     }
     case "fib_spiral": {
-      // Logarithmic spiral centred on p0 through p1, growing by phi every quarter turn.
       const radius = Math.hypot(b.x - a.x, b.y - a.y), start = Math.atan2(b.y - a.y, b.x - a.x)
       const points = Array.from({ length: 321 }, (_, i) => {
         const turn = -6 * Math.PI + i * 8 * Math.PI / 320, r = radius * PHI ** (turn / (Math.PI / 2))
@@ -537,7 +507,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
         ...vertexLabels(p, ["A", "B", "C", "D"])]
     }
     case "xabcd": {
-      // Harmonic ratios, each written on the dashed leg that spans it: AB/XA on XB, BC/AB on AC, CD/BC on BD, AD/XA on XD.
       const [x, pA, pB, pC, pD] = drawing.points as [Anchor, Anchor, Anchor, Anchor, Anchor]
       const d = p[3]!, e = p[4]!
       return [{ kind: "polygon", points: [a, b, c], fill: color, alpha: 0.1, stroke: false }, { kind: "polygon", points: [c, d, e], fill: color, alpha: 0.1, stroke: false },
@@ -549,7 +518,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
         ...vertexLabels(p, ["X", "A", "B", "C", "D"])]
     }
     case "cypher_pattern": {
-      // Cypher legs: AB of XA, C as an extension of XA past X, D as a retracement of XC.
       const [x, pA, pB, pC, pD] = drawing.points as [Anchor, Anchor, Anchor, Anchor, Anchor]
       const d = p[3]!, e = p[4]!
       return [{ kind: "polygon", points: [a, b, c], fill: color, alpha: 0.1, stroke: false }, { kind: "polygon", points: [a, d, e], fill: color, alpha: 0.1, stroke: false },
@@ -580,7 +548,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
     case "elliott_double_combo": return [...polyline(p), ...vertexLabels(p, [null, "(W)", "(X)", "(Y)"])]
     case "elliott_triple_combo": return [...polyline(p), ...vertexLabels(p, [null, "(W)", "(X)", "(Y)", "(X)", "(Z)"])]
     case "projection": {
-      // The p0→p1 move repeated from p2, filled as the parallelogram it sweeps.
       const d = { x: c.x + b.x - a.x, y: c.y + b.y - a.y }, target = pc.price + pb.price - pa.price
       return [{ kind: "polygon", points: [a, b, d, c], fill: color, alpha: 0.12, stroke: false },
         { kind: "segment", a, b }, { kind: "segment", a: b, b: c, thin: true }, { kind: "segment", a: c, b: d, dash: true },
@@ -591,14 +558,12 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       { kind: "label", at: b, text: rangeLabel(m, pa, pb, true, true), align: "left", baseline: b.y <= a.y ? "bottom" : "top", box: true }]
     case "cyclic_lines": return cycleXs(a.x, b.x, m.width).map((x, i) => ({ kind: "segment", a: { x, y: -FAR }, b: { x, y: FAR }, thin: i > 0 }) satisfies Shape)
     case "time_cycles": {
-      // Half-ellipse per cycle on p0's price, as wide as p0→p1 and bulging toward p1.
       const xs = cycleXs(a.x, b.x, m.width), rx = Math.abs(b.x - a.x) / 2, ry = Math.abs(b.y - a.y) || rx
       const from = b.y <= a.y ? Math.PI : 0
       return [{ kind: "segment", a: { x: Math.min(...xs), y: a.y }, b: { x: Math.max(...xs), y: a.y }, thin: true },
         ...xs.slice(1).flatMap((x, i) => polyline(arc({ x: (x + xs[i]!) / 2, y: a.y }, rx, ry, from, from + Math.PI, 32)))]
     }
     case "sine_line": {
-      // p0 is a crest and p1 the next trough, so they fix the half period, amplitude and midline.
       const half = b.x - a.x, middle = (a.y + b.y) / 2, amplitude = (a.y - b.y) / 2
       if (!half) return [{ kind: "segment", a: { x: -FAR, y: middle }, b: { x: FAR, y: middle } }]
       const points = Array.from({ length: Math.ceil(m.width / 4) + 1 }, (_, i) => ({ x: i * 4, y: middle + amplitude * Math.cos(Math.PI * (i * 4 - a.x) / half) }))
@@ -606,19 +571,15 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
     }
     case "circle": return [{ kind: "ellipse", center: a, rx: Math.hypot(b.x - a.x, b.y - a.y), ry: Math.hypot(b.x - a.x, b.y - a.y), fill: color, alpha: 0.15 }]
     case "arc": return polyline(arcThrough(a, b, c))
-    // Quadratic Bezier from p0 to p1, pulled toward p2.
     case "curve": return polyline(quadratic(a, c, b, 40))
     case "polyline": case "brush": return polyline(p)
     case "path": return [...polyline(p.slice(0, -1)), { kind: "segment", a: p.at(-2)!, b: p.at(-1)!, arrow: true }]
-    // Highlighter is a wide translucent stroke, so overlapping passes stay readable.
     case "highlighter": return polyline(p).map(shape => shape.kind === "segment" ? { ...shape, alpha: 0.35 } : shape)
     case "double_curve": {
-      // Two quadratics meeting at the p0→p1 midpoint; the second control mirrors p2 there, so the join is smooth and the curve bends both ways.
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
       return polyline([...quadratic(a, c, mid, 24), ...quadratic(mid, { x: 2 * mid.x - c.x, y: 2 * mid.y - c.y }, b, 24).slice(1)])
     }
     case "rotated_rectangle": {
-      // p0→p1 is the centreline; p2's perpendicular distance from it is the half width.
       const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
       const nx = -(b.y - a.y) / length, ny = (b.x - a.x) / length, half = (c.x - a.x) * nx + (c.y - a.y) * ny
       const shift = (point: XY, side: number) => ({ x: point.x + nx * half * side, y: point.y + ny * half * side })
@@ -635,7 +596,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       return shapes
     }
     case "fib_trend_time": {
-      // The p0→p1 duration, scaled by each ratio, counted forward from p2.
       const unit = pb.time - pa.time
       return [{ kind: "segment", a, b, dash: true, thin: true }, { kind: "segment", a: b, b: c, dash: true, thin: true }, ...FIB_TREND_TIME.flatMap(level => {
         const x = m.x(pc.time + unit * level)
@@ -644,7 +604,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       })]
     }
     case "fib_wedge": {
-      // Arcs centred on the apex span the narrower angle between the two rays; p1 sets the full radius.
       const radius = Math.hypot(b.x - a.x, b.y - a.y), from = Math.atan2(b.y - a.y, b.x - a.x)
       const span = ((Math.atan2(c.y - a.y, c.x - a.x) - from + 3 * Math.PI) % TAU) - Math.PI
       const edge = { x: a.x + Math.cos(from + span) * radius, y: a.y + Math.sin(from + span) * radius }
@@ -685,13 +644,11 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
       return [{ kind: "segment", a, b: top }, { kind: "label", at: top, text: drawing.text || " ", align: "center", baseline: "bottom", color, box: true }]
     }
     case "balloon": {
-      // A tail from the anchor up into the bottom of a centred label.
       const base = a.y - 10
       return [{ kind: "polygon", points: [a, { x: a.x - 5, y: base }, { x: a.x + 5, y: base }], fill: color, alpha: 0.8, stroke: false },
         { kind: "label", at: { x: a.x, y: base }, text: drawing.text || " ", align: "center", baseline: "bottom", color, box: true }]
     }
     case "comment": {
-      // Speech bubble: the tail leans right so the bubble sits beside the anchor rather than over it.
       const base = a.y - 12
       return [{ kind: "polygon", points: [a, { x: a.x + 6, y: base }, { x: a.x + 14, y: base }], fill: color, alpha: 0.8, stroke: false },
         { kind: "label", at: { x: a.x + 4, y: base }, text: drawing.text || " ", align: "left", baseline: "bottom", color, box: true }]
@@ -711,7 +668,6 @@ function baseGeometry(drawing: Drawing, m: Mapper): Shape[] {
   }
 }
 
-// Least squares over evenly spaced samples; deviation is the residual standard deviation.
 export function regression(values: number[]) {
   const n = values.length
   if (n < 2) throw new Error("regression needs at least two values")
@@ -746,7 +702,6 @@ export function hitShape(shape: Shape, p: XY, tolerance = 6): boolean {
     case "polygon": return inPolygon(p, shape.points) || shape.points.some((a, i) => segmentDistance(p, a, shape.points[(i + 1) % shape.points.length]!) <= tolerance)
     case "ellipse": return shape.rx > 0 && shape.ry > 0 && ((p.x - shape.center.x) / shape.rx) ** 2 + ((p.y - shape.center.y) / shape.ry) ** 2 <= 1
     case "label": {
-      // ponytail: estimates text width at 7px per character; measure with the canvas if labels get wide fonts.
       const width = shape.text.length * 7
       const left = shape.align === "right" ? shape.at.x - width : shape.align === "center" ? shape.at.x - width / 2 : shape.at.x
       const top = shape.baseline === "bottom" ? shape.at.y - 16 : shape.baseline === "top" ? shape.at.y : shape.at.y - 8
@@ -760,11 +715,9 @@ export function hitShape(shape: Shape, p: XY, tolerance = 6): boolean {
   }
 }
 
-// Labels are informational; only text-bearing drawings are grabbed by their label.
 export const hitDrawing = (drawing: Drawing, shapes: Shape[], p: XY) =>
   shapes.some(shape => (shape.kind !== "label" || TEXT_TOOLS.has(drawing.type)) && hitShape(shape, p))
 
-// Positions keep target and stop on the same right edge; horizontal tools ignore time and vertical ones price.
 export function movePoint(drawing: Drawing, index: number, to: Anchor): Anchor[] {
   const points = drawing.points.map(point => ({ ...point }))
   points[index] = to
@@ -778,13 +731,11 @@ export function moveDrawing(drawing: Drawing, dt: number, dp: number): Anchor[] 
   return drawing.points.map(point => ({ time: point.time + dt, price: point.price + dp }))
 }
 
-// The style half of a drawing: what a template saves and applies. Points, text, id and grouping stay with the drawing.
 export const STYLE_KEYS = ["color", "width", "style", "fill", "fillDown", "fillOpacity", "extend", "fontSize", "bold", "italic", "levels"] as const
 export type DrawingStyle = Partial<Pick<Drawing, typeof STYLE_KEYS[number]>>
 export function pickStyle(drawing: Drawing): DrawingStyle {
   return Object.fromEntries(STYLE_KEYS.filter(key => drawing[key] !== undefined).map(key => [key, drawing[key]])) as DrawingStyle
 }
-// Saved templates are user data, so they go through the same checks as a saved drawing.
 export function parseStyle(value: unknown): DrawingStyle {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("drawing style must be an object")
   const extra = Object.keys(value).filter(key => !(STYLE_KEYS as readonly string[]).includes(key))

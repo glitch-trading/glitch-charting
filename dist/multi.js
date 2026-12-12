@@ -1,6 +1,5 @@
 import { t } from "./i18n.js";
 import { createTradingChart } from "./ui.js";
-// Columns × rows for each layout. Names follow the count and direction: "2h" is two side by side.
 export const MULTI_LAYOUTS = {
     "1": [1, 1], "2h": [2, 1], "2v": [1, 2], "3h": [3, 1], "3v": [1, 3], "4": [2, 2], "6": [3, 2], "8": [4, 2],
 };
@@ -24,7 +23,6 @@ export function createMultiChart(container, options) {
     container.append(root);
     const charts = [];
     const cells = [];
-    // The chart under the pointer leads; the rest follow. Without this, mirrored range changes would echo back.
     let leader = null;
     const followers = (from) => charts.filter((_, i) => i !== from);
     function addChart(index) {
@@ -168,7 +166,6 @@ function syncLabel(option) {
         }
     }
 }
-// Small grid icon drawn from the layout's own columns and rows.
 function layoutGlyph(layout) {
     const [columns, rows] = MULTI_LAYOUTS[layout];
     const ns = "http://www.w3.org/2000/svg";

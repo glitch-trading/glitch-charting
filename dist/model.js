@@ -11,7 +11,6 @@ export function rollingAverage(candles, period, intervalMs) {
         return window.reduce((sum, point) => sum + point.close, 0) / period;
     });
 }
-// Limit SVG work per series. Preserve extrema and explicit gaps in each bucket.
 export function limitPlot(points, buckets = 240) {
     if (points.length <= buckets * 2)
         return points;

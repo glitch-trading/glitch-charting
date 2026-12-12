@@ -32,7 +32,6 @@ test("setTranslations rejects anything but non-empty strings", () => {
   assert.throws(() => setTranslations([] as unknown as Translations), /object/)
 })
 
-// Every literal passed to t() in the UI sources, plus the data whose labels render through t(item.label).
 function usedKeys() {
   const keys = new Set<string>()
   for (const file of ["ui", "dialogs", "multi"]) {
@@ -57,7 +56,6 @@ test("UI_STRINGS lists exactly the keys the UI passes to t()", () => {
 })
 
 test("placeholders in UI_STRINGS are well-formed", () => {
-  // Any brace left after removing {name} placeholders is a typo a translator would copy.
   const broken = UI_STRINGS.filter(key => /[{}]/.test(key.replace(/\{\w+\}/g, "")))
   assert.deepEqual(broken, [])
 })

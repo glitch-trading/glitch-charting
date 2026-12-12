@@ -5,7 +5,6 @@ import { heikinAshi, kagi, lineBreak, pointAndFigure, rangeBars, renko } from ".
 
 const closes = (...values: number[]): Bar[] =>
   values.map((close, time) => ({ time, open: close, high: close, low: close, close, volume: 1 }))
-// [time, open, close, volume] per brick; high/low follow from open/close.
 const shape = (bars: Bar[]) => bars.map((b) => {
   assert.equal(b.high, Math.max(b.open, b.close))
   assert.equal(b.low, Math.min(b.open, b.close))
@@ -31,7 +30,6 @@ test("renko reverses only after two boxes", () => {
 
 test("renko atrLength derives the box from Wilder ATR", () => {
   const bars = closes(10, 13, 12, 11).map((b) => ({ ...b, high: b.close + 1, low: b.close - 1 }))
-  // True ranges 2, 4, 2, 2 -> seed (2 + 4) / 2 = 3, then (3 + 2) / 2 = 2.5, then (2.5 + 2) / 2 = 2.25.
   assert.deepEqual(renko(bars, { atrLength: 2 }), renko(bars, { boxSize: 2.25 }))
 })
 

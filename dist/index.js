@@ -1,4 +1,3 @@
-// Framework-free entry: no runtime dependencies. React bindings live in "@glitch/charting/react".
 export { CHART_STYLES, Chart, DEFAULT_STATE, POINTER_MODES, SOURCES, clock, parseState, THEME_DEFAULTS, } from "./chart.js";
 export { EXTENDABLE, FIB_LEVELS, LEVEL_TOOLS, TEXT_TOOLS, TOOLS } from "./drawings.js";
 export { DEFAULT_RESOLUTIONS, RANGES, mergeBar, normalizeResolution, parseResolution, resample, resolutionLabel, resolutionMs, } from "./intervals.js";

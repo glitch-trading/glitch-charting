@@ -1,7 +1,5 @@
 import type { Bar } from "./model.ts"
 
-// Horizontal mapping. `right` is the logical bar index at the right edge of the plot, `spacing` is px per bar.
-// Logical indexes are fractional so the view can sit between bars and extend past the last one.
 export type TimeView = { right: number; spacing: number }
 export const MIN_SPACING = 0.5
 export const MAX_SPACING = 60
@@ -10,7 +8,6 @@ export const indexToX = (view: TimeView, width: number, index: number) => width 
 export const xToIndex = (view: TimeView, width: number, x: number) => view.right - (width - x) / view.spacing
 export const visibleRange = (view: TimeView, width: number) => ({ from: view.right - width / view.spacing, to: view.right })
 
-// Zoom around the pixel `anchor` so the bar under the pointer stays put.
 export function zoomTime(view: TimeView, width: number, factor: number, anchor = width): TimeView {
   if (!(factor > 0) || !Number.isFinite(factor)) throw new Error(`zoom factor must be a positive finite number, got ${factor}`)
   const spacing = Math.min(MAX_SPACING, Math.max(MIN_SPACING, view.spacing * factor))
@@ -18,7 +15,6 @@ export function zoomTime(view: TimeView, width: number, factor: number, anchor =
   return { spacing, right: index + (width - anchor) / spacing }
 }
 
-// Keep at least a few bars on screen so the user cannot pan the data away entirely.
 export function clampView(view: TimeView, width: number, count: number): TimeView {
   if (!count) return view
   const span = width / view.spacing
@@ -31,7 +27,6 @@ export function fitView(width: number, count: number, rightOffset = 5): TimeView
   return { right: count - 1 + rightOffset, spacing }
 }
 
-// Map a time to a fractional logical index. Times past the data extrapolate with `step`, the bar interval.
 export function timeToIndex(bars: readonly Bar[], time: number, step: number) {
   if (!bars.length) return 0
   const last = bars.length - 1
@@ -56,7 +51,6 @@ export function indexToTime(bars: readonly Bar[], index: number, step: number) {
   return bars[lo]!.time + frac * (bars[lo + 1]!.time - bars[lo]!.time)
 }
 
-// Median spacing is robust to the odd gap in exchange data.
 export function barStep(bars: readonly Bar[]) {
   const diffs: number[] = []
   for (let i = Math.max(1, bars.length - 50); i < bars.length; i++) {
@@ -70,8 +64,6 @@ export function barStep(bars: readonly Bar[]) {
 export type PriceMode = "linear" | "log" | "percent"
 export const PRICE_MODES: readonly PriceMode[] = ["linear", "log", "percent"]
 
-// Vertical mapping over [min, max] in price units; log mode maps through ln.
-// invert flips the axis so higher prices sit lower, for reading a pair the other way round.
 export type PriceView = { min: number; max: number; mode: PriceMode; base: number; invert?: boolean }
 
 const project = (mode: PriceMode, price: number) => mode === "log" ? Math.log(Math.max(price, 1e-12)) : price
@@ -90,7 +82,6 @@ export function yToPrice(view: PriceView, top: number, height: number, y: number
   return unproject(view.mode, lo + (view.invert ? t : 1 - t) * (hi - lo))
 }
 
-// Pad the data range by the margins (fractions of the plot height) and avoid a zero-height scale.
 export function autoscale(min: number, max: number, mode: PriceMode, base: number, margins = { top: 0.1, bottom: 0.1 }): PriceView {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1, mode, base }
   if (min === max) {
@@ -108,7 +99,6 @@ export function autoscale(min: number, max: number, mode: PriceMode, base: numbe
   }
 }
 
-// Scale the price range around its centre, as dragging the price axis does.
 export function stretchPrice(view: PriceView, factor: number): PriceView {
   const lo = project(view.mode, view.min), hi = project(view.mode, view.max)
   const mid = (lo + hi) / 2, half = (hi - lo) / 2 * factor
@@ -130,7 +120,6 @@ export function niceStep(raw: number) {
   return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 2.5 ? 2.5 : unit <= 5 ? 5 : 10) * power
 }
 
-// Ticks in display units (price, or percent change), spaced at least `minGap` px apart.
 export function priceTicks(view: PriceView, height: number, minGap = 36): { price: number; label: number }[] {
   const count = Math.max(2, Math.floor(height / minGap))
   if (view.mode === "log") {
@@ -158,7 +147,6 @@ export function decimalsFor(step: number) {
   return Math.min(10, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)))
 }
 
-// Smallest decimal precision that represents every close exactly, capped at 8.
 export function pricePrecision(bars: readonly Bar[]) {
   let decimals = 0
   for (let i = Math.max(0, bars.length - 200); i < bars.length; i++) {
@@ -169,12 +157,10 @@ export function pricePrecision(bars: readonly Bar[]) {
   return Math.min(8, decimals)
 }
 
-// Display locale for numbers and month names. Date parts are always parsed from en-US output, which is numeric.
 let locale = "en-US"
 let compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 })
 let MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 export function setLocale(next: string) {
-  // getCanonicalLocales throws a RangeError on a malformed tag, which is the rejection we want.
   const [canonical] = Intl.getCanonicalLocales(next)
   if (!canonical) throw new Error(`invalid locale ${next}`)
   locale = canonical
@@ -206,7 +192,6 @@ const pad = (n: number) => String(n).padStart(2, "0")
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const STEPS = [MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 30 * DAY, 91 * DAY, 365 * DAY]
 
-// Labels go on the first bar of each calendar bucket, so gaps and irregular bars (renko, kagi) still label sensibly.
 export function timeTicks(bars: readonly Bar[], from: number, to: number, spacing: number, timeZone: string, minGap = 90) {
   const start = Math.max(0, Math.floor(from)), end = Math.min(bars.length - 1, Math.ceil(to))
   if (end <= start) return []

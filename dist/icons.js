@@ -1,4 +1,3 @@
-// Own 18px stroke icons, so the package ships no icon dependency. Markup is static and trusted.
 const svg = (body) => `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const p = (d, extra = "") => `<path d="${d}"${extra}/>`;
 const dot = (x, y, r = 1.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor"/>`;
@@ -123,7 +122,6 @@ export const TOOL_ICONS = {
     arrow_right: svg(p("M16 9l-7-6v4H2v4h7v4z", fill)),
     arrow_marker: svg(p("M3 15l9-9M12 6H8M12 6v4") + `<rect x="10" y="1.5" width="6.5" height="4" rx="1"${thin}/>`),
 };
-// Chart types have no stock icons, so each glyph draws the style itself.
 export const STYLE_ICONS = {
     candles: svg(p("M5 2v14M13 4v12") + `<rect x="3" y="5" width="4" height="7"${fill}/><rect x="11" y="7" width="4" height="5"${fill}/>`),
     hollow_candles: svg(p("M5 2v3M5 12v4M13 4v3M13 12v4") + `<rect x="3" y="5" width="4" height="7"/><rect x="11" y="7" width="4" height="5"${fill}/>`),

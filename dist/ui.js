@@ -34,7 +34,6 @@ const TOOL_KEYS = {
     fib_retracement: { code: "KeyF", label: "Alt+F" }, rectangle: { code: "KeyR", shift: true, label: "Alt+Shift+R" },
 };
 const CURSORS = [["cross", UI_ICONS.crosshair], ["dot", UI_ICONS.dot], ["arrow", UI_ICONS.cursor], ["eraser", UI_ICONS.eraser]];
-// A function rather than stored labels, so a dictionary set after import still applies.
 function cursorLabel(mode) {
     switch (mode) {
         case "cross": return t("Cross");
@@ -48,7 +47,6 @@ function cursorLabel(mode) {
     }
 }
 const BRICKS = ["renko", "line_break", "kagi", "point_figure", "range"];
-// Minimal element builder: `on*` keys become listeners, known properties are assigned, everything else is an attribute.
 function h(tag, props = {}, ...children) {
     const element = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -72,7 +70,6 @@ function icon(markup) {
 }
 const button = (label, content, onclick, props = {}) => h("button", { type: "button", className: "gc-btn", title: label, "aria-label": label, onclick, ...props }, content);
 const pressed = (element, value) => element.setAttribute("aria-pressed", String(value));
-// Reject typos in host configuration instead of silently showing everything.
 export function checkConfig(options) {
     const unknown = (values, allowed, what) => {
         const bad = values?.filter(value => !allowed.includes(value)) ?? [];
@@ -83,14 +80,12 @@ export function checkConfig(options) {
     unknown(options.tools, TOOLS.map(item => item.type), "drawing tools");
     unknown(options.indicators, allIndicators.map(item => item.id), "indicators");
     unknown(options.features && Object.keys(options.features), FEATURES, "features");
-    // parseResolution throws with the accepted shapes.
     options.resolutions?.forEach(parseResolution);
     if (options.searchSymbols && !options.loadBars)
         throw new Error("searchSymbols needs loadBars to fetch the chosen symbol's bars");
     if (options.resolution)
         parseResolution(options.resolution);
 }
-// Name the timeframe of host-supplied bars from their typical spacing, e.g. 3_600_000 ms -> "60".
 export function inferResolution(bars) {
     if (bars.length < 2)
         return "1D";
@@ -116,14 +111,12 @@ function loadState(storageKey, fallback) {
         return parseState(JSON.parse(saved));
     }
     catch (error) {
-        // A layout saved by an older version must not brick the chart; say so and start clean.
         console.warn(`Ignoring saved chart layout "${storageKey}":`, error);
         return initial;
     }
 }
 export function createTradingChart(container, options = {}) {
     checkConfig(options);
-    // Both are page-wide and must be in place before any control below renders its text.
     if (options.locale)
         setLocale(options.locale);
     if (options.translations)
@@ -133,7 +126,6 @@ export function createTradingChart(container, options = {}) {
     const tools = TOOLS.filter(item => !options.tools || options.tools.includes(item.type));
     const offered = allIndicators.filter(item => !options.indicators || options.indicators.includes(item.id));
     const drawingsOn = on("drawings") && tools.length > 0;
-    // `source` is what the host gave us at `base`; `bars` is what is on screen at `resolution`.
     let source = options.bars ?? [];
     const base = normalizeResolution(options.resolution ?? inferResolution(source));
     const savedResolution = options.storageKey ? localStorage.getItem(`${options.storageKey}:resolution`) : null;
@@ -152,7 +144,6 @@ export function createTradingChart(container, options = {}) {
             return ["15", "60", "240", "1D"];
         }
     })();
-    // Without a loader only the base timeframe and coarser ones can be produced.
     const available = (r) => !!options.loadBars || resolutionMs(r) >= resolutionMs(base);
     let symbol = options.symbol ?? options.title ?? "";
     let title = options.title ?? options.symbol;
@@ -172,13 +163,11 @@ export function createTradingChart(container, options = {}) {
     const overlays = h("div");
     stage.append(host, legend, paneLegends, overlays);
     body.append(stage);
-    // Right panel: Data Window (values under the crosshair) and Object Tree (drawings and indicators).
     const panel = h("aside", { className: "gc-panel", hidden: true, "aria-label": t("Chart panel") });
     body.append(panel);
     const footer = h("div", { className: "gc-footer", role: "toolbar", "aria-label": t("Date range") });
     root.append(toolbar, body, footer);
     container.append(root);
-    // Popovers are native <details>; one document listener closes whichever is open on an outside press or Escape.
     const closeMenus = (except) => root.querySelectorAll("details[open]").forEach(details => { if (!except || !details.contains(except))
         details.removeAttribute("open"); });
     const outside = (event) => closeMenus(event.target);
@@ -194,7 +183,6 @@ export function createTradingChart(container, options = {}) {
         details.addEventListener("toggle", () => head.setAttribute("aria-expanded", String(details.open)));
         return { details, head };
     }
-    // Timeframes: favourites sit inline, the menu lists everything with a star to pin it.
     const intervalSlot = h("span", { className: "gc-intervals" });
     let intervalMenu = null;
     function buildIntervals() {
@@ -276,7 +264,6 @@ export function createTradingChart(container, options = {}) {
         chart.setBars(bars);
         void reloadFedCompare();
     }
-    // Live data: one subscription for the current symbol and timeframe, replaced whenever either changes.
     let unsubscribe = null;
     function resubscribe() {
         unsubscribe?.();
@@ -295,7 +282,6 @@ export function createTradingChart(container, options = {}) {
                     source = bars;
             }
             else {
-                // ponytail: resampling the whole base series per tick is O(n); keep a running bucket if ticks get heavy.
                 if (!mergeBar(source, bar))
                     return;
                 bars = resample(source, resolution);
@@ -305,7 +291,6 @@ export function createTradingChart(container, options = {}) {
         });
     }
     cleanup.push(() => unsubscribe?.());
-    // Older history on demand: when the view reaches the oldest bar, ask once, prepend, and stop when the feed runs dry.
     let exhausted = false;
     let loadingMore = false;
     async function maybeLoadMore(from) {
@@ -353,7 +338,6 @@ export function createTradingChart(container, options = {}) {
         chart.setBars(bars);
         void reloadFedCompare();
     }
-    // Compare series fetched through loadBars follow the chart's timeframe; ones passed in as bars stay as given.
     const fedCompare = new Set();
     async function addFedCompare(label) {
         if (!options.loadBars)
@@ -377,14 +361,12 @@ export function createTradingChart(container, options = {}) {
         buildCompareRows();
         chart.setCompare(series);
     }
-    // Picks a second symbol: one already on the chart, or (with a datafeed) any symbol the search finds.
     function pickSymbol(heading, onPick) {
         const existing = compare.map(series => series.label);
         const select = h("select", { className: "gc-field", "aria-label": t("Symbol on the chart") }, ...existing.map(label => h("option", { value: label }, label)));
         const query = h("input", { className: "gc-field", placeholder: t("Search symbols"), "aria-label": t("Search symbols") });
         const results = h("div", { className: "gc-results", role: "listbox" });
         let picked = existing[0] ?? null;
-        // The dialog refuses Ok while a field is marked invalid, so nothing picked means Ok does nothing.
         if (!picked)
             query.setAttribute("aria-invalid", "true");
         let searchToken = 0;
@@ -412,7 +394,6 @@ export function createTradingChart(container, options = {}) {
             },
         });
     }
-    // Symbol search: a dialog with live results, arrow keys to move, Enter to pick.
     const search = h("form", { className: "gc-floating gc-search", hidden: true, role: "dialog", "aria-label": t("Symbol search") });
     const searchInput = h("input", { className: "gc-field", placeholder: t("Symbol, e.g. BTCUSD"), "aria-label": t("Search symbols"), autocomplete: "off" });
     const results = h("div", { role: "listbox", className: "gc-results" });
@@ -464,7 +445,6 @@ export function createTradingChart(container, options = {}) {
         return true;
     }
     const symbolButton = options.searchSymbols ? button(t("Symbol search (Ctrl+K)"), symbol || t("Symbol"), () => openSearch(), { className: "gc-btn gc-symbol" }) : null;
-    // Typing a number (or a comma) anywhere in the chart opens a timeframe box, as in other trading terminals.
     const quickBox = h("form", { className: "gc-floating gc-quick", hidden: true });
     const quickInput = h("input", { className: "gc-field", "aria-label": t("Timeframe"), placeholder: "15, 4h, 1D, 1W", autocomplete: "off" });
     const quickHint = h("span", { className: "gc-meta" }, t("Enter to apply"));
@@ -479,7 +459,6 @@ export function createTradingChart(container, options = {}) {
             void setResolution(target);
         }
         catch {
-            // Invalid input stays in the box, marked, so the user can correct it.
             quickInput.setAttribute("aria-invalid", "true");
             quickHint.textContent = t("Try 15, 4h, 1D, 1W or 1M");
         }
@@ -496,7 +475,6 @@ export function createTradingChart(container, options = {}) {
         quickBox.hidden = false;
         quickInput.focus();
     }
-    // Toolbar.
     if (symbolButton)
         toolbar.append(symbolButton, h("span", { className: "gc-sep" }));
     toolbar.append(intervalSlot);
@@ -530,7 +508,6 @@ export function createTradingChart(container, options = {}) {
                         else
                             chart.addIndicator(item.id);
                     } }, icon(glyph), h("span", {}, t(item.name)), h("span", { className: "gc-meta" }, item.id));
-                // English name stays searchable next to the translated one, so either finds it.
                 return { row, text: `${item.id} ${item.name} ${t(item.name)}`.toLowerCase() };
             });
             list.append(head, ...items.map(item => item.row));
@@ -583,7 +560,6 @@ export function createTradingChart(container, options = {}) {
     }
     const end = h("span", { className: "gc-toolbar-end" });
     toolbar.append(end);
-    // Layouts: save the whole chart under a name (Ctrl+S), reopen one (.), and keep indicator sets as templates.
     const store = options.layoutStore ?? localLayoutStore(options.storageKey ? `${options.storageKey}:saved` : undefined);
     let layoutMenu = null;
     let layoutList = null;
@@ -624,7 +600,6 @@ export function createTradingChart(container, options = {}) {
         }
         else {
             const saved = JSON.parse(item.content);
-            // Templates replace the current indicators; parseState validates every id and parameter.
             chart.setState(parseState({ ...state, indicators: saved.map(entry => ({ ...entry, uid: crypto.randomUUID() })) }));
         }
         toast(t("Loaded \"{name}\"", { name: item.name }));
@@ -685,12 +660,10 @@ export function createTradingChart(container, options = {}) {
         select.addEventListener("change", () => { timeZone = select.value; chart.setTimeZone(timeZone); });
         end.append(h("label", { className: "gc-toolbar-end", title: t("Time zone") }, icon(UI_ICONS.globe), select));
     }
-    // Drawing tools: each group button shows the tool last picked from it, so a repeat is one click.
     const toolButtons = new Map();
     let cursorButton = null;
     let measureButton = null;
     let stayButton = null;
-    // Favourite tools sit on a small floating bar over the chart, one click each.
     const favKey = options.storageKey ? `${options.storageKey}:favorite-tools` : null;
     let favoriteTools = (() => {
         const raw = favKey && localStorage.getItem(favKey);
@@ -739,8 +712,6 @@ export function createTradingChart(container, options = {}) {
     let clearButton = null;
     if (drawingsOn) {
         const side = h("div", { className: "gc-side", role: "toolbar", "aria-label": t("Drawing tools"), "aria-orientation": "vertical" });
-        // The rail scrolls when it is taller than the chart, and a scroller clips anything positioned inside it. Its menus
-        // therefore anchor to the chart root (CSS) and are placed beside their button here when opened.
         side.addEventListener("toggle", event => {
             const details = event.target;
             if (!(details instanceof HTMLDetailsElement) || !details.open)
@@ -752,7 +723,6 @@ export function createTradingChart(container, options = {}) {
             menu.style.left = `${button.right - box.left + 4}px`;
             menu.style.top = `${Math.max(0, Math.min(button.top - box.top, box.height - menu.offsetHeight - 4))}px`;
         }, true);
-        // Cursor modes share one button that shows the current one, like the tool groups below it.
         const cursorMenu = h("div", { role: "menu", "aria-label": t("Cursors") }, h("span", { className: "gc-menu-head" }, t("Cursors")));
         const cursorPop = popover(t("Cursor (Esc)"), [icon(UI_ICONS.crosshair)], cursorMenu);
         cursorButton = cursorPop.head;
@@ -766,7 +736,6 @@ export function createTradingChart(container, options = {}) {
         side.append(cursorPop.details);
         for (const group of new Set(tools.map(item => item.group))) {
             const members = tools.filter(item => item.group === group);
-            // `group` stays English: it keys toolButtons and matches TOOLS. Only what renders is translated.
             const menu = h("div", { role: "menu", "aria-label": t(group) }, h("span", { className: "gc-menu-head" }, t(group)));
             const { details, head } = popover(t("{group}: {tool}", { group: t(group), tool: t(members[0].label) }), [icon(TOOL_ICONS[members[0].type])], menu);
             for (const item of members) {
@@ -783,7 +752,6 @@ export function createTradingChart(container, options = {}) {
             toolButtons.set(group, head);
             side.append(details);
         }
-        // Utilities at the foot of the rail, as in other terminals: measure, zoom, magnet, lock all, hide all, remove all.
         stayButton = button(t("Stay in drawing mode"), icon(UI_ICONS.pin), () => {
             chart.stayInDrawingMode = !chart.stayInDrawingMode;
             pressed(stayButton, chart.stayInDrawingMode);
@@ -810,7 +778,6 @@ export function createTradingChart(container, options = {}) {
         side.append(foot);
         body.prepend(side);
     }
-    // Legend: built once, then only text nodes change as the crosshair moves.
     const text = () => h("b");
     const fields = { title: h("span", { className: "gc-legend-title" }), time: h("span"), open: text(), high: text(), low: text(), close: text(), change: h("span"), volume: text() };
     const volumeLabel = h("span", {}, `${t("Vol")} `, fields.volume);
@@ -840,7 +807,6 @@ export function createTradingChart(container, options = {}) {
             const definition = indicator(item.id);
             const params = definition.params.map(param => item.params[param.key] ?? param.default);
             const values = h("span", { className: "gc-legend-values" });
-            // Inputs, plot styling and pane placement live in one dialog, as the properties dialog does elsewhere.
             const settings = button(t("Settings"), icon(UI_ICONS.gear), () => openIndicatorSettings(root, chart, item.uid), { className: "gc-btn gc-btn-small" });
             const row = h("div", { className: "gc-legend-item" }, h("div", { className: "gc-legend-row" }, h("span", { className: item.visible ? "gc-legend-title" : "gc-hidden" }, `${t(definition.name)}${params.length ? ` ${params.join(" ")}` : ""}${item.symbol ? ` ${item.symbol}` : ""}`), item.visible && values, h("span", { className: "gc-actions" }, button(item.visible ? t("Hide") : t("Show"), icon(item.visible ? UI_ICONS.eye : UI_ICONS.eyeOff), () => chart.updateIndicator(item.uid, { visible: !item.visible }), { className: "gc-btn gc-btn-small" }), settings, button(t("Remove"), icon(UI_ICONS.close), () => chart.removeIndicator(item.uid), { className: "gc-btn gc-btn-small" }))));
             indicatorRows.set(item.uid, { row, values });
@@ -851,11 +817,9 @@ export function createTradingChart(container, options = {}) {
         }
         placePaneLegends(lastPanes);
     }
-    // Rebuilt legends need positions too, and the layout callback only fires when panes move.
     let lastPanes = [];
     function placePaneLegends(panes) {
         lastPanes = panes;
-        // A pane squeezed to nothing (another one is maximised) hides its legend instead of stacking it on a neighbour's.
         for (const pane of panes) {
             const box = pane.uid ? paneLegends.querySelector(`[data-uid="${CSS.escape(pane.uid)}"]`) : legend;
             if (!box)
@@ -881,7 +845,6 @@ export function createTradingChart(container, options = {}) {
         fields.close.textContent = formatPrice(bar.close, precision);
         const direction = bar.close >= bar.open ? "gc-up" : "gc-down";
         fields.open.className = fields.high.className = fields.low.className = fields.close.className = direction;
-        // Brick styles have no fixed time step, so a bar-to-bar change means nothing there.
         const previous = info.index > 0 && !BRICKS.includes(state.style) ? info.previous : null;
         if (previous) {
             const change = bar.close - previous.close;
@@ -906,7 +869,6 @@ export function createTradingChart(container, options = {}) {
             const row = indicatorRows.get(entry.uid);
             if (!row)
                 continue;
-            // Value spans are reused; the count only changes when the indicator is rebuilt.
             while (row.values.childElementCount < entry.values.length)
                 row.values.append(h("span"));
             entry.values.forEach((value, i) => {
@@ -932,7 +894,6 @@ export function createTradingChart(container, options = {}) {
         else
             renderObjects();
     }
-    // Rebuilt per crosshair move: a few dozen rows, cheap next to the canvas frame it rides along with.
     function renderData(info) {
         lastInfo = info;
         if (!info) {
@@ -973,14 +934,12 @@ export function createTradingChart(container, options = {}) {
         for (const item of state.indicators)
             rows.push(h("div", { className: "gc-object" }, h("span", {}, t(indicator(item.id).name)), button(item.visible ? t("Hide") : t("Show"), icon(item.visible ? UI_ICONS.eye : UI_ICONS.eyeOff), () => chart.updateIndicator(item.uid, { visible: !item.visible }), small), button(t("Remove"), icon(UI_ICONS.close), () => chart.removeIndicator(item.uid), small)));
         rows.push(h("span", { className: "gc-menu-head" }, t("Drawings ({count})", { count: state.drawings.length })));
-        // Newest on top, as it draws on top.
         for (const drawing of [...state.drawings].reverse())
             rows.push(h("div", { className: "gc-object" }, icon(TOOL_ICONS[drawing.type]), h("span", {}, t(toolOf(drawing.type).label)), button(drawing.hidden ? t("Show") : t("Hide"), icon(drawing.hidden ? UI_ICONS.eyeOff : UI_ICONS.eye), () => chart.setDrawingHidden(drawing.id, !drawing.hidden), small), button(drawing.locked ? t("Unlock") : t("Lock"), icon(drawing.locked ? UI_ICONS.lock : UI_ICONS.unlock), () => chart.updateDrawing(drawing.id, { locked: !drawing.locked }), small), button(t("Remove"), icon(UI_ICONS.close), () => chart.deleteDrawing(drawing.id), small)));
         if (!state.drawings.length)
             rows.push(h("p", { className: "gc-meta gc-empty" }, t("No drawings yet")));
         panelBody.replaceChildren(...rows);
     }
-    // Drawing templates: named styles per tool, one optionally the default for new drawings of that tool.
     const templatesKey = options.storageKey ? `${options.storageKey}:drawing-templates` : null;
     let templates = loadTemplates(templatesKey);
     const applyDefaults = () => {
@@ -1023,7 +982,6 @@ export function createTradingChart(container, options = {}) {
         render();
         openDialog(root, t("{tool} templates", { tool: t(toolOf(type).label) }), [{ label: t("Templates"), body: h("div", {}, list, h("div", { className: "gc-form-row" }, name, save)) }], { onOk() { } });
     }
-    // Floating bar for the selected drawing.
     const drawBar = h("div", { className: "gc-floating gc-drawbar", role: "toolbar", "aria-label": t("Drawing settings"), hidden: true });
     overlays.append(drawBar);
     function showDrawingBar(drawing) {
@@ -1031,7 +989,6 @@ export function createTradingChart(container, options = {}) {
         if (!drawing)
             return;
         const update = (patch) => chart.updateDrawing(drawing.id, patch);
-        // Canvas cannot read var(); resolve the swatch's token to a concrete colour where it renders.
         const resolve = (token, element) => {
             const probe = h("span");
             probe.style.color = `var(${token})`;
@@ -1068,12 +1025,9 @@ export function createTradingChart(container, options = {}) {
         if (focused)
             input?.focus();
     }
-    // Bar replay: the chart only ever sees bars up to the replay cursor.
-    // Shown only once the newest bar has scrolled off the right edge.
     const latestButton = button(t("Scroll to latest bar"), icon(UI_ICONS.next), () => chart.scrollToLatest(), { className: "gc-btn gc-latest", hidden: true });
     overlays.append(latestButton);
     overlays.append(quickBox, search, favoritesBar);
-    // Footer: date-range presets pick a sensible timeframe and frame that span; the clock shows the chart's time zone.
     if (on("ranges")) {
         for (const range of RANGES)
             footer.append(button(range.id === "ALL" ? t("All data") : t("Last {range}", { range: range.label }), range.id === "ALL" ? t("All") : range.label, () => void showRange(range.id), { className: "gc-btn gc-btn-small" }));
@@ -1090,7 +1044,6 @@ export function createTradingChart(container, options = {}) {
             return;
         }
         const wanted = rangeResolution(id);
-        // Use the suggested timeframe when it can be produced, otherwise the finest one available.
         const target = available(wanted) ? wanted : base;
         if (target !== resolution)
             await setResolution(target);
@@ -1165,9 +1118,7 @@ export function createTradingChart(container, options = {}) {
             hideAllButton.replaceChildren(icon(state.drawingsHidden ? UI_ICONS.eyeOff : UI_ICONS.eye));
         }
     }
-    // Chart-wide shortcuts while focus is anywhere inside the chart. Typing in a field never triggers them.
     root.addEventListener("keydown", event => {
-        // The canvas handles its own keys first; anything it consumed stops here.
         if (event.defaultPrevented || event.target.closest("input, select, textarea"))
             return;
         const mod = event.ctrlKey || event.metaKey;
@@ -1175,7 +1126,6 @@ export function createTradingChart(container, options = {}) {
             event.preventDefault();
             return;
         }
-        // Typing a letter starts a symbol search pre-filled with it.
         if (!mod && !event.altKey && /^[a-zA-Z]$/.test(event.key) && openSearch(event.key.toUpperCase())) {
             event.preventDefault();
             return;
@@ -1244,7 +1194,6 @@ export function createTradingChart(container, options = {}) {
     function saveImage() {
         h("a", { href: chart.screenshot(), download: `${title ?? "chart"}.png` }).click();
     }
-    // Alt+S puts the image on the clipboard; browsers without clipboard images fall back to a download.
     async function copyImage() {
         try {
             const blob = await (await fetch(chart.screenshot())).blob();
@@ -1265,13 +1214,11 @@ export function createTradingChart(container, options = {}) {
         toastTimer = window.setTimeout(() => { toastBox.hidden = true; }, 1800);
     }
     cleanup.push(() => clearTimeout(toastTimer));
-    // Alt+G: jump to a date. The input reads and writes in the chart's time zone's UTC offset-free local form.
     const goTo = h("form", { className: "gc-floating gc-quick", hidden: true, "aria-label": t("Go to date") });
     const goInput = h("input", { className: "gc-field", type: "datetime-local", "aria-label": t("Date and time") });
     goTo.append(h("span", { className: "gc-menu-head" }, t("Go to")), goInput, h("span", { className: "gc-actions" }, h("button", { type: "submit", className: "gc-btn" }, t("Go")), button(t("Cancel"), t("Cancel"), () => { goTo.hidden = true; })));
     goTo.addEventListener("submit", event => {
         event.preventDefault();
-        // datetime-local has no zone; treat it as UTC so the jump matches the axis when the chart shows UTC.
         const time = Date.parse(`${goInput.value}Z`);
         if (!Number.isFinite(time)) {
             goInput.setAttribute("aria-invalid", "true");
@@ -1290,7 +1237,6 @@ export function createTradingChart(container, options = {}) {
         goTo.hidden = false;
         goInput.focus();
     }
-    // Context menus: what is under the pointer decides the entries.
     const contextMenu = h("div", { className: "gc-menu gc-context", role: "menu", hidden: true });
     const closeContext = () => { contextMenu.hidden = true; };
     const item = (label, action, hint, disabled = false) => h("button", { type: "button", className: "gc-btn", role: "menuitem", disabled, onclick: () => { closeContext(); action(); } }, h("span", {}, label), hint && h("kbd", {}, hint));
@@ -1315,7 +1261,6 @@ export function createTradingChart(container, options = {}) {
                 if (target.pane !== null) {
                     const uid = target.pane;
                     const instance = state.indicators.find(item => item.uid === uid);
-                    // Own panes stack in indicator order, so moving a pane is reordering the list.
                     const move = (by) => {
                         const list = [...state.indicators], index = list.findIndex(item => item.uid === uid);
                         const [entry] = list.splice(index, 1);
@@ -1334,7 +1279,6 @@ export function createTradingChart(container, options = {}) {
         }
         contextMenu.replaceChildren(...entries);
         contextMenu.hidden = false;
-        // Keep the menu inside the chart: flip left or up when it would overflow.
         const box = root.getBoundingClientRect(), menu = contextMenu.getBoundingClientRect();
         contextMenu.style.left = `${Math.min(target.x - box.left, box.width - menu.width - 4)}px`;
         contextMenu.style.top = `${Math.min(target.y - box.top, box.height - menu.height - 4)}px`;
@@ -1358,9 +1302,6 @@ export function createTradingChart(container, options = {}) {
     cleanup.push(() => document.removeEventListener("pointerdown", closeOnOutside));
     root.append(contextMenu, toastBox);
     overlays.append(goTo);
-    // Chart engine, created last because it renders and reports the crosshair synchronously. It owns state; every
-    // change comes back through onChange and re-syncs the controls. Handlers above only reach it on user events.
-    // The theme the user picked in Chart settings overrides the host's, per storageKey.
     const themeKey = options.storageKey ? `${options.storageKey}:theme` : null;
     let theme = { ...options.theme, ...loadTheme(themeKey) };
     const chart = new Chart(host, {
@@ -1389,7 +1330,6 @@ export function createTradingChart(container, options = {}) {
             toolButtons.forEach((summary, group) => {
                 const picked = tools.find(item => item.group === group && item.type === active);
                 pressed(summary, !!picked);
-                // A shortcut can pick a tool without opening its group, so the group button follows here too.
                 if (picked) {
                     summary.replaceChildren(icon(TOOL_ICONS[picked.type]));
                     const label = t("{group}: {tool}", { group: t(group), tool: t(picked.label) });
@@ -1408,8 +1348,6 @@ export function createTradingChart(container, options = {}) {
     syncPointer(chart.pointerMode);
     renderFavorites();
     applyDefaults();
-    // Restore the last timeframe only when it can still be produced; otherwise the base one stands. A host that only
-    // gives a loader (no initial bars) gets its first load here too.
     let restored = false;
     if (savedResolution) {
         try {
@@ -1438,7 +1376,6 @@ export function createTradingChart(container, options = {}) {
         setResolution,
         setSymbol,
         setBars(next) {
-            // Host bars are always at the base timeframe; with a loader they are the current timeframe instead.
             source = next;
             bars = options.loadBars || resolution === base ? next : resample(next, resolution);
             if (replay)
@@ -1460,7 +1397,6 @@ export function createTradingChart(container, options = {}) {
         },
     };
 }
-// A saved theme is user data: only known keys with string values (and a string array palette) get through.
 export function loadTheme(key) {
     const raw = key && localStorage.getItem(key);
     if (!raw)
@@ -1488,7 +1424,6 @@ export function parseTheme(value) {
     }
     return result;
 }
-// Saved templates are user data: one bad entry rejects the file (loadTemplates warns and starts empty) rather than half-applying it.
 export function parseTemplates(value) {
     if (!value || typeof value !== "object" || Array.isArray(value))
         throw new Error("templates must be an object");

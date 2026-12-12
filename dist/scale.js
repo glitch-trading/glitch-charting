@@ -3,7 +3,6 @@ export const MAX_SPACING = 60;
 export const indexToX = (view, width, index) => width - (view.right - index) * view.spacing;
 export const xToIndex = (view, width, x) => view.right - (width - x) / view.spacing;
 export const visibleRange = (view, width) => ({ from: view.right - width / view.spacing, to: view.right });
-// Zoom around the pixel `anchor` so the bar under the pointer stays put.
 export function zoomTime(view, width, factor, anchor = width) {
     if (!(factor > 0) || !Number.isFinite(factor))
         throw new Error(`zoom factor must be a positive finite number, got ${factor}`);
@@ -11,7 +10,6 @@ export function zoomTime(view, width, factor, anchor = width) {
     const index = xToIndex(view, width, anchor);
     return { spacing, right: index + (width - anchor) / spacing };
 }
-// Keep at least a few bars on screen so the user cannot pan the data away entirely.
 export function clampView(view, width, count) {
     if (!count)
         return view;
@@ -24,7 +22,6 @@ export function fitView(width, count, rightOffset = 5) {
     const spacing = Math.min(MAX_SPACING, Math.max(MIN_SPACING, width / (count + rightOffset)));
     return { right: count - 1 + rightOffset, spacing };
 }
-// Map a time to a fractional logical index. Times past the data extrapolate with `step`, the bar interval.
 export function timeToIndex(bars, time, step) {
     if (!bars.length)
         return 0;
@@ -55,7 +52,6 @@ export function indexToTime(bars, index, step) {
     const lo = Math.floor(index), frac = index - lo;
     return bars[lo].time + frac * (bars[lo + 1].time - bars[lo].time);
 }
-// Median spacing is robust to the odd gap in exchange data.
 export function barStep(bars) {
     const diffs = [];
     for (let i = Math.max(1, bars.length - 50); i < bars.length; i++) {
@@ -81,7 +77,6 @@ export function yToPrice(view, top, height, y) {
     const t = (y - top) / height;
     return unproject(view.mode, lo + (view.invert ? t : 1 - t) * (hi - lo));
 }
-// Pad the data range by the margins (fractions of the plot height) and avoid a zero-height scale.
 export function autoscale(min, max, mode, base, margins = { top: 0.1, bottom: 0.1 }) {
     if (!Number.isFinite(min) || !Number.isFinite(max))
         return { min: 0, max: 1, mode, base };
@@ -100,7 +95,6 @@ export function autoscale(min, max, mode, base, margins = { top: 0.1, bottom: 0.
         mode, base,
     };
 }
-// Scale the price range around its centre, as dragging the price axis does.
 export function stretchPrice(view, factor) {
     const lo = project(view.mode, view.min), hi = project(view.mode, view.max);
     const mid = (lo + hi) / 2, half = (hi - lo) / 2 * factor;
@@ -118,7 +112,6 @@ export function niceStep(raw) {
     const unit = raw / power;
     return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 2.5 ? 2.5 : unit <= 5 ? 5 : 10) * power;
 }
-// Ticks in display units (price, or percent change), spaced at least `minGap` px apart.
 export function priceTicks(view, height, minGap = 36) {
     const count = Math.max(2, Math.floor(height / minGap));
     if (view.mode === "log") {
@@ -147,7 +140,6 @@ export function decimalsFor(step) {
         return 2;
     return Math.min(10, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 }
-// Smallest decimal precision that represents every close exactly, capped at 8.
 export function pricePrecision(bars) {
     let decimals = 0;
     for (let i = Math.max(0, bars.length - 200); i < bars.length; i++) {
@@ -158,12 +150,10 @@ export function pricePrecision(bars) {
     }
     return Math.min(8, decimals);
 }
-// Display locale for numbers and month names. Date parts are always parsed from en-US output, which is numeric.
 let locale = "en-US";
 let compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
 let MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function setLocale(next) {
-    // getCanonicalLocales throws a RangeError on a malformed tag, which is the rejection we want.
     const [canonical] = Intl.getCanonicalLocales(next);
     if (!canonical)
         throw new Error(`invalid locale ${next}`);
@@ -192,7 +182,6 @@ export function dateParts(ms, timeZone) {
 const pad = (n) => String(n).padStart(2, "0");
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const STEPS = [MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 30 * DAY, 91 * DAY, 365 * DAY];
-// Labels go on the first bar of each calendar bucket, so gaps and irregular bars (renko, kagi) still label sensibly.
 export function timeTicks(bars, from, to, spacing, timeZone, minGap = 90) {
     const start = Math.max(0, Math.floor(from)), end = Math.min(bars.length - 1, Math.ceil(to));
     if (end <= start)

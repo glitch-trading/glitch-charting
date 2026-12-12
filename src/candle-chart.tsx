@@ -5,7 +5,6 @@ import type { TradingChartHandle } from "./ui.ts"
 
 const AVERAGES = [10, 30]
 
-// The dashboard's original API, kept so hosts can upgrade without changes. New code can use TradingChart directly.
 export function CandleChart({ candles, interval, averages }: { candles: Candle[]; interval: Interval; averages: boolean }) {
   const handle = useRef<TradingChartHandle>(null)
   const bars = useMemo<Bar[]>(() => [...new Map(candles.map(candle => [candle.open_time_ms, candle])).values()]

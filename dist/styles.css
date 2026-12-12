@@ -1,10 +1,7 @@
-/* @glitch/charting UI. Override any --gc-* variable on .gc-root or an ancestor to theme the chart.
-   Each one falls back to the matching shadcn token when the host has it, then to a light/dark default. */
 .gc-root {
   --gc-background: var(--card, light-dark(#ffffff, #0f1115));
   --gc-foreground: var(--foreground, light-dark(#131722, #e6e8ee));
   --gc-text: var(--muted-foreground, light-dark(#3d4250, #b2b5be));
-  /* The grid is decoration, so it does not borrow the host's (much stronger) border token. */
   --gc-grid: light-dark(rgb(42 46 57 / 0.07), rgb(240 243 250 / 0.06));
   --gc-crosshair: light-dark(#6a6d78, #50535e);
   --gc-border: var(--border, light-dark(#e0e3eb, #2a2e39));
@@ -44,7 +41,6 @@
   background: transparent; color: var(--gc-foreground); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
   transition: background-color 80ms, color 80ms;
 }
-/* Hover is a quiet fill. Selected is the accent: tinted fill plus accent icon, never an underline or border. */
 .gc-btn:hover, .gc-btn[aria-expanded="true"] { background: var(--gc-hover); }
 .gc-btn[aria-pressed="true"], .gc-btn[aria-checked="true"] { background: color-mix(in srgb, var(--gc-accent) 14%, transparent); color: var(--gc-accent); }
 .gc-btn[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--gc-accent) 20%, transparent); }
@@ -64,7 +60,6 @@
 .gc-body { position: relative; display: flex; min-height: 0; height: 480px; }
 .gc-side { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-right: 1px solid var(--gc-border); }
 .gc-side .gc-btn { width: 36px; height: 36px; }
-/* A corner notch marks the tool groups that open a flyout. */
 .gc-side summary.gc-btn { position: relative; }
 .gc-side summary.gc-btn::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.45; }
 .gc-stage { position: relative; flex: 1; min-width: 0; }
@@ -116,7 +111,6 @@
   border: 1px solid var(--gc-border); border-radius: var(--gc-radius); background: var(--gc-background);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
 }
-/* Top right, clear of the legend in the top-left corner. */
 .gc-drawbar { top: 8px; left: auto; right: 80px; transform: none; }
 .gc-replay { bottom: 36px; }
 .gc-replay input[type="range"] { width: 160px; accent-color: var(--gc-accent); }
@@ -127,7 +121,6 @@
 .gc-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .gc-note { margin: 0; color: var(--gc-text, light-dark(#525252, #a3a3a3)); font-size: 12px; }
-/* LinePlot works outside .gc-root too, so it carries its own variable fallbacks. */
 .gc-plot { --gc-grid: var(--border, light-dark(#e5e5e5, #262626)); --gc-text: var(--muted-foreground, light-dark(#525252, #a3a3a3)); }
 .gc-plot-grid {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding: 0 4px;
@@ -140,7 +133,6 @@
 .gc-plot-x { grid-column-start: 2; position: relative; height: 20px; }
 .gc-plot-x span { position: absolute; white-space: nowrap; }
 .gc-meta { font-size: 11px; opacity: 0.75; white-space: nowrap; }
-/* Component display rules above would otherwise beat the hidden attribute. */
 .gc-root [hidden] { display: none !important; }
 .gc-legend-values { display: inline-flex; gap: 6px; }
 .gc-icon { display: inline-flex; }
@@ -181,7 +173,6 @@
 .gc-object > span:not(.gc-icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gc-favorites { top: 6px; left: 50%; }
 .gc-menu .gc-star { margin-left: 8px; }
-/* @glitch/charting settings dialogs. Appended to .gc-root, so every --gc-* variable resolves from there. */
 .gc-dialog {
   width: calc(100% - 32px); max-width: 520px; max-height: min(640px, calc(100% - 32px)); padding: 0;
   display: none; flex-direction: column;
@@ -200,7 +191,6 @@
 .gc-dialog-x { font-size: 18px; line-height: 1; }
 
 .gc-dialog-tabs { display: flex; gap: 4px; padding: 0 12px 8px; overflow-x: auto; }
-/* Selected tab is a filled chip, same language as pressed buttons; no underline anywhere. */
 .gc-dialog-tab {
   height: 28px; padding: 0 10px; border: 0; border-radius: var(--gc-radius);
   background: transparent; color: var(--gc-text); font: inherit; cursor: pointer; white-space: nowrap;
@@ -247,11 +237,9 @@
 .gc-multi-cell { min-width: 0; min-height: 0; }
 .gc-multi-cell > .gc-root { height: 100%; }
 .gc-multi-sync { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; font-size: 12px; color: var(--gc-text); }
-/* Narrow charts (split layouts, sidebars) drop toolbar text and keep the icons, which carry titles. */
 @container (max-width: 820px) {
   .gc-toolbar .gc-label { display: none; }
   .gc-toolbar .gc-sep { display: none; }
-  /* Both stay reachable: favourites through the timeframe menu, scale modes through the price axis menu and Alt+L/P. */
   .gc-toolbar .gc-intervals > button, .gc-toolbar .gc-segmented { display: none; }
 }
 .gc-dialog-colorpair { display: inline-flex; align-items: center; gap: 8px; }

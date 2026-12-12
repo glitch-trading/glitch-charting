@@ -3,7 +3,6 @@ import { createTradingChart, type TradingChartHandle, type TradingChartOptions }
 
 export type TradingChartProps = TradingChartOptions & { bars: TradingChartOptions["bars"] & {}; ref?: Ref<TradingChartHandle> }
 
-// Thin React binding over the framework-free chart. Configuration is read once at mount; data, compare, title and theme stay live.
 export function TradingChart({ ref, bars, compare, title, theme, ...options }: TradingChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handle = useRef<TradingChartHandle | null>(null)

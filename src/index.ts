@@ -1,4 +1,3 @@
-// Framework-free entry: no runtime dependencies. React bindings live in "@glitch/charting/react".
 export {
   CHART_STYLES, Chart, DEFAULT_STATE, POINTER_MODES, SOURCES, clock, parseState, THEME_DEFAULTS,
   type ChartOptions, type ChartState, type ChartStyle, type ChartTheme, type CompareSeries, type ContextTarget, type Crosshair,

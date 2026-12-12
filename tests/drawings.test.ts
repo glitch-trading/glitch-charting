@@ -19,8 +19,6 @@ const coords = (shape: Shape): number[] => {
 
 test("every tool creates a drawing with finite geometry that survives a parse round-trip", () => {
   for (const item of TOOLS) {
-    // A zig-zag so pattern tools get alternating swing highs and lows.
-    // Free-form tools (points 0) take any count; four exercises them.
     const points = Array.from({ length: item.points || 4 }, (_, i) => ({ time: 10 + i * 25, price: 20 + (i % 2) * 30 + i * 3 }))
     const drawing = createDrawing(item.type, points, "blue", 1)
     const shapes = geometry(drawing, mapper)
@@ -46,12 +44,10 @@ test("gann fan draws one ray per gann angle, with 1x1 through p1", () => {
   const rays = segments(shapes)
   assert.equal(rays.length, GANN_ANGLES.length)
   const one = rays[GANN_ANGLES.findIndex(([price, time]) => price === 1 && time === 1)]!
-  // 1x1 runs from (0, 100) through (40, 60): slope -1 in pixels.
   assert.ok(Math.abs((one.b.y - one.a.y) / (one.b.x - one.a.x) + 1) < 1e-9)
 })
 
 test("gann square stays square in pixels whichever side is dragged longer", () => {
-  // p0 (0, 100) to p1 (40, 80) in pixels: 40 wide, 20 tall, so the box grows to 40 tall upward.
   const box = geometry(make("gannbox_square", [{ time: 0, price: 0 }, { time: 40, price: 20 }]), mapper)[0]!
   assert.equal(box.kind, "polygon")
   const xs = box.points.map(point => point.x), ys = box.points.map(point => point.y)
@@ -67,14 +63,12 @@ test("trend-based fib time draws a vertical line at each ratio of the p0 to p1 d
 
 test("fib circles draw one circle per ratio of the p0 to p1 distance", () => {
   const shapes = geometry(make("fib_circles", [{ time: 100, price: 50 }, { time: 130, price: 10 }]), mapper)
-  // Centre (100, 50), p1 at (130, 90): 50px apart.
   const radii = new Set(segments(shapes).slice(1).map(shape => Math.round(Math.hypot(shape.a.x - 100, shape.a.y - 50) * 1000) / 1000))
   assert.deepEqual([...radii].sort((x, y) => x - y), FIB_RADII.map(level => Math.round(level * 50 * 1000) / 1000))
   assert.equal(labels(shapes).length, FIB_RADII.length)
 })
 
 test("xabcd writes each harmonic ratio on the leg it measures", () => {
-  // XA up 100, AB retraces 0.618, BC 41.8 of 61.8, CD 58.6 of 41.8, D sits 0.786 of XA below A.
   const prices = [100, 200, 138.2, 180, 121.4]
   const drawing = make("xabcd", prices.map((price, i) => ({ time: i * 10, price })))
   const p = drawing.points.map(point => ({ x: mapper.x(point.time), y: mapper.y(point.price) }))
@@ -93,7 +87,6 @@ test("anchored vwap weights typical price by volume from the anchor bar and trea
     { time: 2, open: 20, high: 22, low: 20, close: 21, volume: 300 },
     { time: 3, open: 99, high: 99, low: 99, close: 99, volume: null },
   ]
-  // Typical prices from bar 1: 10 and 21. VWAP after bar 2 = (10 * 100 + 21 * 300) / 400.
   const expected = (10 * 100 + 21 * 300) / 400
   assert.deepEqual(anchoredVwap(bars, 1), [10, expected, expected])
   assert.deepEqual(anchoredVwap([{ ...bars[3]! }], 0), [null])
@@ -106,7 +99,6 @@ test("anchored vwap weights typical price by volume from the anchor bar and trea
 test("cyclic lines repeat every p0 to p1 across the visible width", () => {
   const xs = segments(geometry(make("cyclic_lines", [{ time: 10, price: 0 }, { time: 60, price: 0 }]), mapper)).map(shape => shape.a.x)
   assert.deepEqual(xs, [10, 60, 110, 160, 210, 260, 310, 360, 410, 460])
-  // Zero spacing draws the single anchor line instead of looping.
   assert.equal(segments(geometry(make("cyclic_lines", [{ time: 10, price: 0 }, { time: 10, price: 5 }]), mapper)).length, 1)
 })
 

@@ -1,7 +1,6 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { createTradingChart } from "./ui.js";
-// Thin React binding over the framework-free chart. Configuration is read once at mount; data, compare, title and theme stay live.
 export function TradingChart({ ref, bars, compare, title, theme, ...options }) {
     const container = useRef(null);
     const handle = useRef(null);

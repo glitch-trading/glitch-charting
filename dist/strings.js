@@ -1,5 +1,3 @@
-// Every English text the UI passes to t(), sorted: the complete key list for a translations dictionary.
-// tests/i18n.test.ts rebuilds it from the sources and fails when this list drifts; "pnpm strings" regenerates it.
 export const UI_STRINGS = [
     "%B",
     "%D",

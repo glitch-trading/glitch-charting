@@ -8,7 +8,6 @@ import {
 } from "../src/overlays.ts"
 
 const HOUR = 3_600_000
-// Hourly bars from 2026-01-05 00:00 UTC for three days.
 const T0 = Date.UTC(2026, 0, 5)
 const hourly: Bar[] = Array.from({ length: 72 }, (_, i) => {
   const close = 100 + Math.sin(i / 4) * 5
@@ -51,7 +50,6 @@ test("dayBoundaries finds each new UTC day among visible bars", () => {
 })
 
 test("dayBoundaries follows the time zone", () => {
-  // New York is UTC-5 in January, so its midnights fall at 05:00 UTC.
   assert.deepEqual(dayBoundaries(hourly, 0, 71, "America/New_York"), [5, 29, 53])
 })
 
@@ -62,7 +60,6 @@ test("dayBoundaries is empty for daily bars and rejects unknown zones", () => {
 })
 
 test("price level helpers", () => {
-  // Last bar is on day 3; the last bar of day 2 is index 47.
   assert.equal(previousDayClose(hourly, "UTC"), hourly[47]!.close)
   assert.equal(previousDayClose(hourly.slice(0, 10), "UTC"), null)
   const slice = hourly.slice(10, 21)
@@ -84,7 +81,6 @@ test("volumeProfile conserves volume, picks the heaviest row and covers the valu
   assert.ok(profile.valueLow <= profile.poc && profile.poc <= profile.valueHigh)
   const covered = totals.slice(profile.valueLow, profile.valueHigh + 1).reduce((a, b) => a + b, 0)
   assert.ok(covered >= total * 0.7 - 1e-9)
-  // Rows tile the full range with no gaps.
   for (let i = 1; i < 24; i++) assert.equal(profile.rows[i]!.low, profile.rows[i - 1]!.high)
 })
 
@@ -148,7 +144,6 @@ test("marks hit-test, hover and click", () => {
   addMarks(chart, { marks: [mark], onClick: m => clicked.push(m.label) })
   const p = chart.primitives[0]!, c = fakeContext()
   const bar = hourly[5]!
-  // Bubble sits above the containing bar's high: radius 7 (spacing 10 clamps up), offset 4 + r.
   const at = { x: c.x(bar.time), y: c.y(bar.high) - 11 }
   const part = p.hit!(at, c)
   assert.equal(part, "mark:0")

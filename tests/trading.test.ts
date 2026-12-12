@@ -20,7 +20,6 @@ const fakeHost = () => {
   return { host, primitives, invalidations: () => invalidations }
 }
 
-// Canvas stand-in: every method a no-op, measureText proportional to length. price = 200 - y, so y = 100 is price 100.
 const fakeContext = (): PrimitiveContext => {
   const ctx = new Proxy({ measureText: (text: string) => ({ width: measure(text) }) }, {
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
@@ -40,7 +39,6 @@ test("layout keeps boxes inside the plot, in order, with cancel right of quantit
   const [, quantity, cancel] = boxes
   assert.equal(cancel!.x, quantity!.x + quantity!.w)
   assert.ok(boxes.every(box => box.y <= 100 && box.y + box.h >= 100))
-  // A label wider than the plot pins to the left edge rather than going negative.
   assert.equal(layoutLabel([{ id: "body", text: "x".repeat(200) }], measure, 100, 50)[0]!.x, 0)
 })
 
@@ -118,7 +116,6 @@ test("drag previews and dragEnd fires onMove with the price under the pointer", 
   assert.deepEqual(moves, [120])
   assert.equal(line.getPrice(), 120)
   assert.ok(invalidations() >= 2)
-  // Dragging off a button is not a move.
   primitive.dragEnd!("cancel", { x: 50, y: 10 }, c)
   assert.deepEqual(moves, [120])
 })

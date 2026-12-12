@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { time } from "./model.js";
 import { TradingChart } from "./react.js";
 const AVERAGES = [10, 30];
-// The dashboard's original API, kept so hosts can upgrade without changes. New code can use TradingChart directly.
 export function CandleChart({ candles, interval, averages }) {
     const handle = useRef(null);
     const bars = useMemo(() => [...new Map(candles.map(candle => [candle.open_time_ms, candle])).values()]

@@ -8,7 +8,6 @@ export type IndicatorDefinition = {
   params: Param[]
   levels?: number[]
   range?: [number, number]
-  // "symbol": the indicator compares the chart with a second series, passed to compute as closes aligned to bars.
   needs?: "symbol"
   compute(bars: Bar[], params: Record<string, number>, other?: Values): Output[]
 }
@@ -22,14 +21,12 @@ function assertLength(length: number) {
   if (!Number.isInteger(length) || length < 1) throw new Error(`length must be a positive integer, got ${length}`)
 }
 
-// Element-wise op; null in any input yields null.
 function zip(a: Series, b: Series, fn: (x: number, y: number) => number | null): Values {
   if (a.length !== b.length) throw new Error(`series lengths differ: ${a.length} vs ${b.length}`)
   return a.map((x, i) => { const y = b[i]; return x == null || y == null ? null : fn(x, y) })
 }
 const map = (a: Series, fn: (x: number) => number | null): Values => a.map(x => x == null ? null : fn(x))
 
-// Fixed window ending at each index; any null in the window yields null.
 function rolling(src: Series, length: number, fn: (window: number[]) => number | null): Values {
   assertLength(length)
   return src.map((_, i) => {
@@ -42,12 +39,10 @@ function rolling(src: Series, length: number, fn: (window: number[]) => number |
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const mean = (values: number[]) => sum(values) / values.length
 
-// Positive `by` moves values forward in time; values pushed past either end are dropped.
 function shift(src: Series, by: number): Values {
   return src.map((_, i) => src[i - by] ?? null)
 }
 
-// Seeded with the SMA of the first full window of consecutive non-null values; a null resets the seed.
 function smooth(src: Series, length: number, alpha: number): Values {
   assertLength(length)
   const out = nulls(src.length)
@@ -71,13 +66,11 @@ function smooth(src: Series, length: number, alpha: number): Values {
 
 export const sma = (src: Series, length: number): Values => rolling(src, length, mean)
 export const ema = (src: Series, length: number): Values => smooth(src, length, 2 / (length + 1))
-// Wilder's smoothing.
 export const rma = (src: Series, length: number): Values => smooth(src, length, 1 / length)
 export const wma = (src: Series, length: number): Values => {
   const weight = length * (length + 1) / 2
   return rolling(src, length, window => window.reduce((total, value, i) => total + value * (i + 1), 0) / weight)
 }
-// Population standard deviation, as Bollinger defines it.
 export const stdev = (src: Series, length: number): Values => rolling(src, length, window => {
   const m = mean(window)
   return Math.sqrt(window.reduce((total, value) => total + (value - m) ** 2, 0) / window.length)
@@ -85,7 +78,6 @@ export const stdev = (src: Series, length: number): Values => rolling(src, lengt
 export const highest = (src: Series, length: number): Values => rolling(src, length, window => Math.max(...window))
 export const lowest = (src: Series, length: number): Values => rolling(src, length, window => Math.min(...window))
 
-// The first bar has no previous close, so its range is high - low.
 export function trueRange(high: Series, low: Series, close: Series): Values {
   if (high.length !== low.length || high.length !== close.length) throw new Error("high, low and close lengths differ")
   return high.map((h, i) => {
@@ -102,7 +94,6 @@ const highs = (bars: Bar[]) => bars.map(bar => bar.high)
 const lows = (bars: Bar[]) => bars.map(bar => bar.low)
 const hl2 = (bars: Bar[]) => bars.map(bar => (bar.high + bar.low) / 2)
 const hlc3 = (bars: Bar[]) => bars.map(bar => (bar.high + bar.low + bar.close) / 3)
-// Missing volume counts as no trading in every volume-weighted formula.
 const volumes = (bars: Bar[]) => bars.map(bar => bar.volume ?? 0)
 const atrOf = (bars: Bar[], length: number) => rma(trueRange(highs(bars), lows(bars), closes(bars)), length)
 const change = (src: Series, length = 1): Values => src.map((value, i) => {
@@ -114,12 +105,10 @@ const rocOf = (src: Series, length: number): Values => src.map((value, i) => {
   const prev = src[i - length]
   return value == null || prev == null ? null : ratio(100 * (value - prev), prev)
 })
-// Running total; a null input yields null and leaves the total unchanged.
 function cumulative(src: Series): Values {
   let total = 0
   return src.map(value => value == null ? null : (total += value))
 }
-// Close location times volume; a bar with no range has no close location, so it contributes no money flow.
 const moneyFlowVolume = (bars: Bar[]): Values => {
   const vol = volumes(bars)
   return bars.map((bar, i) => bar.high === bar.low ? 0 : vol[i] * ((bar.close - bar.low) - (bar.high - bar.close)) / (bar.high - bar.low))
@@ -131,7 +120,6 @@ function stochastic(close: Series, high: Series, low: Series, length: number): V
   return close.map((c, i) => {
     const h = hh[i]
     const l = ll[i]
-    // A flat window has no position within its range.
     return c == null || h == null || l == null || h === l ? null : 100 * (c - l) / (h - l)
   })
 }
@@ -197,7 +185,6 @@ function psar(bars: Bar[], start: number, increment: number, max: number): Value
     const prev = [bars[i - 1], bars[i - 2]].filter(b => b !== undefined)
     let next = sar + af * (ep - sar)
     if (long) {
-      // SAR may never sit inside the prior two bars' range.
       next = Math.min(next, ...prev.map(b => b.low))
       if (bar.low < next) { long = false; next = ep; ep = bar.low; af = start }
       else if (bar.high > ep) { ep = bar.high; af = Math.min(af + increment, max) }
@@ -212,7 +199,6 @@ function psar(bars: Bar[], start: number, increment: number, max: number): Value
   return out
 }
 
-// Two lines, one per direction, each null while the other direction holds; the renderer needs no trend state.
 function supertrend(bars: Bar[], atrLength: number, factor: number): { up: Values; down: Values } {
   const atr = atrOf(bars, atrLength)
   const up = nulls(bars.length)
@@ -256,11 +242,9 @@ function adx(bars: Bar[], length: number, smoothing: number) {
     const down = prev.low - bar.low
     return down > up && down > 0 ? down : 0
   })
-  // Directional movement needs a previous bar, so the first true range is excluded too.
   const tr = rma(trueRange(highs(bars), lows(bars), closes(bars)).map((v, i) => i === 0 ? null : v), length)
   const plus = zip(rma(plusDm, length), tr, (dm, t) => ratio(100 * dm, t))
   const minus = zip(rma(minusDm, length), tr, (dm, t) => ratio(100 * dm, t))
-  // No directional movement either way means no trend strength, not an undefined one.
   const dx = zip(plus, minus, (p, m) => p + m === 0 ? 0 : 100 * Math.abs(p - m) / (p + m))
   return { adx: rma(dx, smoothing), plus, minus }
 }
@@ -294,7 +278,6 @@ const tema = (src: Series, n: number): Values => {
   return zip(zip(e1, e2, (a, b) => 3 * (a - b)), ema(e2, n), (d, c) => d + c)
 }
 
-// Gaussian weights centred at offset * (n - 1) from the oldest bar, width n / sigma.
 function alma(src: Series, n: number, offset: number, sigma: number): Values {
   assertLength(n)
   const centre = offset * (n - 1)
@@ -304,8 +287,6 @@ function alma(src: Series, n: number, offset: number, sigma: number): Values {
   return rolling(src, n, window => window.reduce((acc, value, i) => acc + value * weights[i], 0) / total)
 }
 
-// Kaufman: the smoothing constant slides between the fast and slow EMA constants with the efficiency ratio.
-// Seeded with the price on the first bar that has a full efficiency window; a null resets the seed.
 function kama(src: Series, n: number, fast: number, slow: number): Values {
   const direction = change(src, n)
   const volatility = rolling(map(change(src), Math.abs), n, sum)
@@ -318,7 +299,6 @@ function kama(src: Series, n: number, fast: number, slow: number): Values {
     const d = direction[i]
     const v = volatility[i]
     if (value == null || d == null || v == null) { prev = null; continue }
-    // A window that never moved has no efficiency, so it gets the slow constant.
     const sc = ((v === 0 ? 0 : Math.abs(d) / v) * (fastSc - slowSc) + slowSc) ** 2
     prev = prev == null ? value : prev + sc * (value - prev)
     out[i] = prev
@@ -326,8 +306,6 @@ function kama(src: Series, n: number, fast: number, slow: number): Values {
   return out
 }
 
-// Least-squares line through a window against bar position 0..n-1. One bar has no slope, so it fits flat; the
-// standard error needs two degrees of freedom and a flat window has no correlation.
 function fit(window: number[]) {
   const n = window.length
   const xMean = (n - 1) / 2
@@ -337,7 +315,6 @@ function fit(window: number[]) {
   let syy = 0
   window.forEach((y, x) => { sxy += (x - xMean) * (y - yMean); sxx += (x - xMean) ** 2; syy += (y - yMean) ** 2 })
   const slope = sxx === 0 ? 0 : sxy / sxx
-  // Residuals summed directly rather than as syy - slope * sxy, which cancels to a small nonzero on exact lines.
   const residual = sum(window.map((y, x) => (y - yMean - slope * (x - xMean)) ** 2))
   return {
     slope,
@@ -347,10 +324,8 @@ function fit(window: number[]) {
   }
 }
 
-// Least-squares line through the window, evaluated at its last bar. This is also the linear regression curve.
 const lsma = (src: Series, n: number): Values => rolling(src, n, window => fit(window).end)
 
-// McGinley's original form, without the 0.6 constant some later versions add. Seeded like ema.
 function mcginley(src: Series, n: number): Values {
   const seed = sma(src, n)
   const out = nulls(src.length)
@@ -364,8 +339,6 @@ function mcginley(src: Series, n: number): Values {
   return out
 }
 
-// Bill Williams: a high above the n highs on each side, or a low below the n lows on each side. Placed on the
-// fractal bar itself, so the last n bars never carry one.
 function fractals(bars: Bar[], n: number) {
   const up = nulls(bars.length)
   const down = nulls(bars.length)
@@ -377,7 +350,6 @@ function fractals(bars: Bar[], n: number) {
   return { up, down }
 }
 
-// Classic floor pivots from the previous UTC day that has bars, so weekend gaps use the last trading day.
 function pivots(bars: Bar[]) {
   const day = 86_400_000
   const levels = { p: nulls(bars.length), r1: nulls(bars.length), r2: nulls(bars.length), s1: nulls(bars.length), s2: nulls(bars.length) }
@@ -400,8 +372,6 @@ function pivots(bars: Bar[]) {
   return levels
 }
 
-// Swing points confirmed once price reverses by `deviation` percent from the running extreme. Legs between
-// confirmed swings are interpolated because the renderer breaks lines on null; the unconfirmed leg stays null.
 function zigzag(bars: Bar[], deviation: number): Values {
   if (bars.length === 0) return []
   const k = deviation / 100
@@ -437,14 +407,12 @@ function zigzag(bars: Bar[], deviation: number): Values {
   return out
 }
 
-// Blau's double-smoothed momentum over double-smoothed absolute momentum, in percent.
 function tsi(src: Series, long: number, short: number): Values {
   const momentum = change(src)
   const smoothed = (values: Values) => ema(ema(values, long), short)
   return zip(smoothed(momentum), smoothed(map(momentum, Math.abs)), (m, a) => ratio(100 * m, a))
 }
 
-// Ehlers' symmetric 1-2-2-1 weighting over the last four bars.
 const swma = (src: Series): Values => rolling(src, 4, w => (w[0] + 2 * w[1] + 2 * w[2] + w[3]) / 6)
 
 function fisher(bars: Bar[], n: number): Values {
@@ -458,9 +426,7 @@ function fisher(bars: Bar[], n: number): Values {
     const h = hh[i]
     const l = ll[i]
     if (h == null || l == null) continue
-    // A flat window puts price at its midpoint.
     const position = h === l ? 0 : (price[i] - l) / (h - l) - 0.5
-    // Clamped short of +-1, where the transform is infinite.
     value = Math.min(Math.max(0.66 * position + 0.67 * value, -0.999), 0.999)
     fish = 0.5 * Math.log((1 + value) / (1 - value)) + 0.5 * fish
     out[i] = fish
@@ -468,8 +434,6 @@ function fisher(bars: Bar[], n: number): Values {
   return out
 }
 
-// Klinger's volume force, using |2 * (dm / cm - 1)| as most published versions do: without the absolute value
-// the term is never positive and inverts the trend sign.
 function klingerForce(bars: Bar[]): Values {
   const tp = hlc3(bars)
   const vol = volumes(bars)
@@ -486,7 +450,6 @@ function klingerForce(bars: Bar[]): Values {
   return force
 }
 
-// Connors: consecutive up (positive) or down (negative) closes; an unchanged close resets to zero.
 function streak(close: Series): Values {
   const out = nulls(close.length)
   close.forEach((c, i) => {
@@ -498,11 +461,9 @@ function streak(close: Series): Values {
   return out
 }
 
-// Percent of the previous n values strictly below the current one.
 const percentRank = (src: Series, n: number): Values =>
   rolling(src, n + 1, window => 100 * window.slice(0, n).filter(value => value < window[n]).length / n)
 
-// Hamming window weights; symmetric, so it does not matter which end is the oldest bar.
 function hammingMa(src: Series, n: number): Values {
   assertLength(n)
   const weights = n === 1 ? [1] : Array.from({ length: n }, (_, i) => 0.54 - 0.46 * Math.cos(2 * Math.PI * i / (n - 1)))
@@ -510,7 +471,6 @@ function hammingMa(src: Series, n: number): Values {
   return rolling(src, n, window => window.reduce((acc, value, i) => acc + value * weights[i], 0) / total)
 }
 
-// Several moving averages of close on the price pane, each with its own length param.
 type MaSpec = [key: string, label: string, fn: (src: Series, length: number) => Values, value: number]
 function maLines(id: string, name: string, specs: MaSpec[]): IndicatorDefinition {
   return {
@@ -522,15 +482,10 @@ function maLines(id: string, name: string, specs: MaSpec[]): IndicatorDefinition
 const guppyShort = [3, 5, 8, 10, 12, 15]
 const guppyLong = [30, 35, 40, 45, 50, 60]
 
-// A non-positive price has no log return.
 const logRatio = (a: number, b: number) => a > 0 && b > 0 ? Math.log(a / b) : null
-// Per-bar variance to annualised volatility in percent.
 const annualise = (variance: Values, periodsPerYear: number) => map(variance, v => Math.sqrt(v * periodsPerYear) * 100)
-// 252 trading days a year fits daily bars on an exchange that closes at weekends; set it to match the bar interval.
 const periodsPerYear = param("periodsPerYear", "Periods per year", 252, 1, 365 * 24 * 60, 1)
 
-// Wilder's swing index, accumulated. `limit` is the largest move allowed in one bar; markets without a limit use a
-// large value, which only scales the line.
 function asi(bars: Bar[], limit: number): Values {
   return cumulative(bars.map((bar, i) => {
     const prev = bars[i - 1]
@@ -540,7 +495,6 @@ function asi(bars: Bar[], limit: number): Values {
     const hl = bar.high - bar.low
     const body = Math.abs(prev.close - prev.open)
     const r = hc >= lc && hc >= hl ? hc - 0.5 * lc + 0.25 * body : lc >= hl ? lc - 0.5 * hc + 0.25 * body : hl + 0.25 * body
-    // r is zero only when high, low, open and close all equal the previous close, so nothing swung.
     if (r === 0) return 0
     const move = bar.close - prev.close + 0.5 * (bar.close - bar.open) + 0.25 * (prev.close - prev.open)
     return 50 * move / r * Math.max(hc, lc) / limit
@@ -752,7 +706,6 @@ const builtIn: IndicatorDefinition[] = [
     id: "dpo", name: "Detrended price oscillator", pane: "own", params: [length(20)],
     compute: (bars, p) => {
       const n = get(p, "length")
-      // Price from n/2 + 1 bars ago against the current SMA, so no future data is used.
       return [line("dpo", "DPO", zip(shift(closes(bars), Math.floor(n / 2) + 1), sma(closes(bars), n), (c, m) => c - m))]
     },
   },
@@ -762,13 +715,11 @@ const builtIn: IndicatorDefinition[] = [
   },
   {
     id: "histvol", name: "Historical volatility", pane: "own",
-    // 8760 periods a year fits hourly bars on a market that trades around the clock; set it to match the bar interval.
     params: [param("length", "Length", 20, 2, 1000, 1), param("periodsPerYear", "Periods per year", 365 * 24, 1, 365 * 24 * 60, 1)],
     compute: (bars, p) => {
       const close = closes(bars)
       const returns = close.map((c, i) => i === 0 ? null : Math.log(c / close[i - 1]))
       const n = get(p, "length")
-      // Sample deviation (n - 1) of log returns, annualised, in percent.
       const sample = map(stdev(returns, n), s => s * Math.sqrt(n / (n - 1)) * Math.sqrt(get(p, "periodsPerYear")) * 100)
       return [line("histvol", "HV", sample)]
     },
@@ -832,7 +783,6 @@ const builtIn: IndicatorDefinition[] = [
   {
     id: "pricechannel", name: "Price channel", pane: "price", params: [length(20)],
     compute: (bars, p) => {
-      // Prior bars only, so price can break out of the channel.
       const upper = shift(highest(highs(bars), get(p, "length")), 1)
       const lower = shift(lowest(lows(bars), get(p, "length")), 1)
       return [line("upper", "Upper", upper), line("lower", "Lower", lower), line("basis", "Basis", zip(upper, lower, (u, l) => (u + l) / 2))]
@@ -854,7 +804,6 @@ const builtIn: IndicatorDefinition[] = [
     id: "uo", name: "Ultimate Oscillator", pane: "own", levels: [30, 70], range: [0, 100],
     params: [length(7, "fast", "Fast length"), length(14, "middle", "Middle length"), length(28, "slow", "Slow length")],
     compute: (bars, p) => {
-      // Buying pressure against the true low; the first bar has no previous close, matching trueRange.
       const pressure = bars.map((bar, i) => bar.close - Math.min(bar.low, bars[i - 1]?.close ?? bar.low))
       const tr = trueRange(highs(bars), lows(bars), closes(bars))
       const average = (key: string) => zip(rolling(pressure, get(p, key), sum), rolling(tr, get(p, key), sum), ratio)
@@ -877,7 +826,6 @@ const builtIn: IndicatorDefinition[] = [
       length(9, "signal", "Signal length"),
     ],
     compute: (bars, p) => {
-      // Pring's weights: 1, 2, 3, 4 from the shortest to the longest rate of change.
       const part = (j: number) => map(sma(rocOf(closes(bars), get(p, `roc${j}`)), get(p, `sma${j}`)), v => v * j)
       const kst = [part(2), part(3), part(4)].reduce((total, next) => zip(total, next, (a, b) => a + b), part(1))
       return [line("kst", "KST", kst), line("signal", "Signal", sma(kst, get(p, "signal")))]
@@ -902,7 +850,6 @@ const builtIn: IndicatorDefinition[] = [
     id: "vortex", name: "Vortex Indicator", pane: "own", params: [length(14)],
     compute: (bars, p) => {
       const n = get(p, "length")
-      // Vortex movement needs a previous bar, so the first true range is excluded too.
       const movement = (fn: (bar: Bar, prev: Bar) => number): Values => bars.map((bar, i) => i === 0 ? null : fn(bar, bars[i - 1]))
       const tr = rolling(trueRange(highs(bars), lows(bars), closes(bars)).map((v, i) => i === 0 ? null : v), n, sum)
       const vi = (values: Values) => zip(rolling(values, n, sum), tr, ratio)
@@ -925,7 +872,6 @@ const builtIn: IndicatorDefinition[] = [
     compute: (bars, p) => {
       const distance = change(hl2(bars))
       const vol = volumes(bars)
-      // Midpoint move over the box ratio (volume / divisor) / (high - low); no volume leaves it undefined.
       const emv = distance.map((d, i) => d == null ? null : ratio(d * (bars[i].high - bars[i].low) * get(p, "divisor"), vol[i]))
       return [line("eom", "EOM", sma(emv, get(p, "length")))]
     },
@@ -941,7 +887,6 @@ const builtIn: IndicatorDefinition[] = [
       const n = get(p, "length")
       const up = rolling(map(delta, d => Math.max(d, 0)), n, sum)
       const down = rolling(map(delta, d => Math.max(-d, 0)), n, sum)
-      // No movement either way is balanced momentum.
       return [line("cmo", "CMO", zip(up, down, (u, d) => u + d === 0 ? 0 : 100 * (u - d) / (u + d)))]
     },
   },
@@ -959,7 +904,6 @@ const builtIn: IndicatorDefinition[] = [
     compute: (bars, p) => {
       const { upper, lower } = bollinger(closes(bars), get(p, "length"), get(p, "mult"))
       const close = closes(bars)
-      // Zero band width leaves position within the bands undefined.
       return [line("bbpercent", "%B", zip(zip(close, lower, (c, l) => c - l), zip(upper, lower, (u, l) => u - l), ratio))]
     },
   },
@@ -1000,7 +944,6 @@ const builtIn: IndicatorDefinition[] = [
   {
     id: "bop", name: "Balance of power", pane: "own", params: [length(14)], range: [-1, 1],
     compute: (bars, p) => {
-      // A bar with no range has no balance either way.
       const raw = bars.map(bar => bar.high === bar.low ? 0 : (bar.close - bar.open) / (bar.high - bar.low))
       return [line("bop", "BOP", sma(raw, get(p, "length")))]
     },
@@ -1083,7 +1026,6 @@ const builtIn: IndicatorDefinition[] = [
     compute: (bars, p) => {
       const n = get(p, "length")
       const s = get(p, "smoothing")
-      // Andersen's bands: regression value and standard error, each smoothed by a short SMA.
       const middle = sma(lsma(closes(bars), n), s)
       const error = map(sma(rolling(closes(bars), n, window => fit(window).error), s), e => e * get(p, "mult"))
       return [line("middle", "Middle", middle), line("upper", "Upper", zip(middle, error, (m, e) => m + e)), line("lower", "Lower", zip(middle, error, (m, e) => m - e))]
@@ -1102,7 +1044,6 @@ const builtIn: IndicatorDefinition[] = [
     id: "relvolatility", name: "Relative Volatility Index", pane: "own", levels: [50], range: [0, 100],
     params: [length(10, "stdevLength", "StDev length"), length(14)],
     compute: (bars, p) => {
-      // Dorsey: RSI's structure with the close's standard deviation in place of the size of the move.
       const deviation = stdev(closes(bars), get(p, "stdevLength"))
       const delta = change(closes(bars))
       const up = ema(zip(delta, deviation, (d, s) => d > 0 ? s : 0), get(p, "length"))
@@ -1112,7 +1053,6 @@ const builtIn: IndicatorDefinition[] = [
   },
   {
     id: "trendstrength", name: "Trend Strength Index", pane: "own", params: [param("length", "Length", 14, 2, 1000, 1)], levels: [0], range: [-1, 1],
-    // Correlation of close with time: +1 is a straight rise, -1 a straight fall.
     compute: (bars, p) => [line("trendstrength", "TSI", rolling(closes(bars), get(p, "length"), window => fit(window).correlation))],
   },
   {
@@ -1138,8 +1078,6 @@ const builtIn: IndicatorDefinition[] = [
       const ll = lowest(lows(bars), n)
       const slope = change(ema(closes(bars), get(p, "emaLength")))
       const avg = hlc3(bars)
-      // The EMA's one-bar move scaled so the window's range spans 25 units, as an angle in degrees. A flat window
-      // has no scale.
       return [histogram("chopzone", "Angle", slope.map((s, i) => {
         const h = hh[i]
         const l = ll[i]
@@ -1159,7 +1097,6 @@ const builtIn: IndicatorDefinition[] = [
   {
     id: "volohlc", name: "Volatility O-H-L-C", pane: "own", params: [length(10), periodsPerYear],
     compute: (bars, p) => {
-      // Garman-Klass per-bar variance; never negative because |ln(C/O)| <= ln(H/L).
       const variance = bars.map(bar => {
         const hl = logRatio(bar.high, bar.low)
         const co = logRatio(bar.close, bar.open)
@@ -1171,7 +1108,6 @@ const builtIn: IndicatorDefinition[] = [
   {
     id: "volzerotrend", name: "Volatility zero trend close-to-close", pane: "own", params: [length(10), periodsPerYear],
     compute: (bars, p) => {
-      // Assumes a zero mean return, so the variance is the mean squared log return.
       const squared = bars.map((bar, i) => {
         const r = i === 0 ? null : logRatio(bar.close, bars[i - 1].close)
         return r == null ? null : r * r
@@ -1194,14 +1130,11 @@ const builtIn: IndicatorDefinition[] = [
     },
   },
   {
-    // A lookback in bars: 252 is 52 weeks only on daily bars from an exchange that closes at weekends.
     id: "hilo52", name: "52 week high/low", pane: "price", params: [length(252)],
     compute: (bars, p) => [line("high", "High", highest(highs(bars), get(p, "length"))), line("low", "Low", lowest(lows(bars), get(p, "length")))],
   },
 ]
 
-// Live view of every registered indicator, built-in and custom, in registration order.
-// Two-symbol indicators. A bar where either side has no close yields a gap, never a guessed value.
 const pairs = (bars: Bar[], other: Values | undefined, f: (a: number, b: number) => number | null): Values =>
   bars.map((bar, i) => { const b = other?.[i]; return b == null ? null : f(bar.close, b) })
 builtIn.push(
@@ -1232,7 +1165,6 @@ builtIn.push(
 const byId = new Map(builtIn.map(definition => [definition.id, definition]))
 export const indicators: readonly IndicatorDefinition[] = builtIn
 
-// Hosts add their own studies here. Ids are global, so a clash is an error rather than a silent override.
 export function registerIndicator(definition: IndicatorDefinition) {
   if (!/^[a-z][a-z0-9_]*$/.test(definition.id)) throw new Error(`indicator id must match /^[a-z][a-z0-9_]*$/, got "${definition.id}"`)
   if (byId.has(definition.id)) throw new Error(`indicator "${definition.id}" is already registered`)
@@ -1265,8 +1197,6 @@ export function computeIndicator(id: string, bars: Bar[], params: Partial<Record
     if (Number.isInteger(p.step) && !Number.isInteger(value)) throw new Error(`${id}.${p.key} must be an integer, got ${value}`)
     resolved[p.key] = value
   }
-  // Rolling windows, VWAP day resets and displacement assume time order. Equal times are allowed: renko and
-  // kagi bricks completed by the same source bar share its time.
   for (let i = 1; i < bars.length; i++) {
     if (bars[i].time < bars[i - 1].time) throw new Error(`bars must not go back in time, index ${i} does`)
   }

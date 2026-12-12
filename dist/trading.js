@@ -4,7 +4,6 @@ export const LABEL_HEIGHT = 18;
 export const LABEL_PADDING = 6;
 export const LABEL_MARGIN = 8;
 export const LINE_HIT = 4;
-// Boxes sit edge to edge, in item order, ending LABEL_MARGIN left of the plot's right edge, centred on y.
 export function layoutLabel(items, measure, plotWidth, y) {
     if (!items.length)
         throw new Error("layoutLabel needs at least one item");
@@ -28,7 +27,6 @@ export function boxAt(boxes, p) {
 export function onLine(p, y, plotWidth) {
     return p.x >= 0 && p.x <= plotWidth && Math.abs(p.y - y) <= LINE_HIT;
 }
-// Odd device-pixel widths need a half-pixel offset, or the stroke straddles two rows and blurs.
 export function crisp(y, lineWidth = 1, dpr = globalThis.devicePixelRatio || 1) {
     const snapped = Math.round(y * dpr) / dpr;
     return Math.round(lineWidth * dpr) % 2 ? snapped + 0.5 / dpr : snapped;
@@ -41,7 +39,6 @@ export function dash(style, lineWidth) {
         default: return unknownStyle(style);
     }
 }
-// Triangle tip touches the price, body points away from it: buy sits below the price, sell above.
 export function arrowPoints(x, y, direction, size = 8) {
     const sign = direction === "buy" ? 1 : direction === "sell" ? -1 : unknownDirection(direction);
     const tip = y + sign * 2, base = tip + sign * size;
@@ -76,18 +73,15 @@ function checkFn(name, fn) {
     if (fn !== undefined && typeof fn !== "function")
         throw new Error(`${name} must be a function`);
 }
-// Plain-JS callers get no type checking, so a misspelt option would silently do nothing.
 function checkKeys(options, allowed) {
     for (const key of Object.keys(options))
         if (!allowed.includes(key))
             throw new Error(`unknown option "${key}", allowed: ${allowed.join(", ")}`);
 }
-// Same grouping and locale as the axis; sub-unit prices keep three significant digits.
 function priceText(price) {
     const magnitude = Math.abs(price);
     return formatPrice(price, magnitude >= 1 || magnitude === 0 ? 2 : Math.min(8, 1 - Math.floor(Math.log10(magnitude)) + 2));
 }
-// Shared engine for order and position lines. items() is read on every draw and hit so setters only touch state.
 function mountLine(chart, state, items, fallback) {
     let preview = null;
     const shown = () => preview ?? state.price;
@@ -276,7 +270,6 @@ export function createExecutionShape(chart, options) {
         text: options.text === undefined ? "" : checkText("text", options.text, false),
         color: options.color === undefined ? undefined : checkColor(options.color),
     };
-    // No hit(): executions are markers only and must never swallow pans over the bars they annotate.
     const primitive = {
         layer: "above",
         draw(c) {
