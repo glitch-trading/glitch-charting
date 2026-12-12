@@ -184,10 +184,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      lightweight-charts:
-        specifier: 5.0.9
-        version: 5.0.9
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -458,12 +454,6 @@ packages:
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
-  fancy-canvas@2.1.0:
-    resolution: {integrity: sha512-nifxXJ95JNLFR2NgRV4/MxVP45G9909wJTEKz5fg/TZS20JJZA6hfgRVh/bC9bwl2zBtBNcYPjiBE4njQHVBwQ==}
-
-  lightweight-charts@5.0.9:
-    resolution: {integrity: sha512-8oQIis8jfZVfSwz8j9Z5x3O79dIRTkEYI9UY7DKtE4O3ZxlHjMK3L0+4nOVOOFq4FHI/oSIzz1RHeNImCk6/Jg==}
-
   oxlint@1.96.0:
     resolution: {integrity: sha512-jyiSvUjzM6GPHNbNQSk9ov63KDusn7FJaIX4LqxJYN/VnRrEgwMplyZaoAfmVclfzxCmVhaIXLixnRJ2IAa0Hw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -617,12 +607,6 @@ snapshots:
     optional: true
 
   csstype@3.2.4: {}
-
-  fancy-canvas@2.1.0: {}
-
-  lightweight-charts@5.0.9:
-    dependencies:
-      fancy-canvas: 2.1.0
 
   oxlint@1.96.0:
     optionalDependencies:
