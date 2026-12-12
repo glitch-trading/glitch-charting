@@ -63,6 +63,13 @@ test("time ticks mark day changes on hourly bars", () => {
   assert.equal(midnight.major, true)
 })
 
+test("the UTC axis matches the equivalent named time zone across a year boundary", () => {
+  const candles = Array.from({ length: 2_000 }, (_, i) => bar(Date.UTC(2025, 11, 28, 19, 30) + i * HOUR))
+  const ticks = timeTicks(candles, 0, 1_999, 0.25, "UTC")
+  assert.ok(ticks.some(tick => tick.major))
+  assert.deepEqual(ticks, timeTicks(candles, 0, 1_999, 0.25, "Etc/UTC"))
+})
+
 test("setLocale switches number and month formatting and rejects malformed tags", () => {
   try {
     setLocale("de-DE")

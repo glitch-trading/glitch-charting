@@ -210,6 +210,7 @@ export class Chart {
   #compare: CompareSeries[] = []
   #compareLines: { label: string; color: string; values: Values; ratio: number }[] = []
   #touches = new Map<number, XY>()
+  #touchReadout = false
   #pinch: { distance: number; view: TimeView } | null = null
   #panes: Pane[] = []
   #width = 0
@@ -261,7 +262,8 @@ export class Chart {
     this.#listen("pointermove", this.#move)
     this.#listen("pointerup", this.#up)
     this.#listen("pointercancel", this.#up)
-    this.#listen("pointerleave", () => {
+    this.#listen("pointerleave", event => {
+      if (event.pointerType === "touch" && this.#touchReadout) return
       this.#pointer = null
       this.#primitives.forEach(primitive => primitive.leave?.())
       if (this.#hovered) { this.#hovered = null; this.#invalidate() } else this.#invalidate("overlay")
@@ -1412,16 +1414,19 @@ export class Chart {
     const ctx = this.#octx
     const text = formatTime(time, this.#timeZone, this.#step < 86_400_000)
     ctx.font = `12px ${theme.font}`
-    const w = ctx.measureText(text).width + 16
+    const w = Math.min(Math.ceil(ctx.measureText(text).width) + 16, this.#plotWidth)
+    const left = Math.round(Math.max(0, Math.min(x - w / 2, this.#plotWidth - w)))
     ctx.fillStyle = theme.background
-    ctx.fillRect(x - w / 2 - 40, this.#height - TIME_HEIGHT + 1, w + 80, TIME_HEIGHT - 1)
+    const clearLeft = Math.max(0, left - 40)
+    const clearRight = Math.min(this.#plotWidth, left + w + 40)
+    ctx.fillRect(clearLeft, this.#height - TIME_HEIGHT + 1, clearRight - clearLeft, TIME_HEIGHT - 1)
     ctx.fillStyle = theme.crosshair
     ctx.beginPath()
-    ctx.roundRect(Math.round(x - w / 2), this.#height - TIME_HEIGHT + 3, Math.round(w), TIME_HEIGHT - 6, 3)
+    ctx.roundRect(left, this.#height - TIME_HEIGHT + 3, w, TIME_HEIGHT - 6, 3)
     ctx.fill()
     ctx.fillStyle = "#ffffff"
     ctx.textAlign = "center"
-    ctx.fillText(text, x, this.#height - TIME_HEIGHT / 2)
+    ctx.fillText(text, left + w / 2, this.#height - TIME_HEIGHT / 2, Math.max(1, w - 16))
   }
 
   #emitCrosshair() {
@@ -1499,6 +1504,7 @@ export class Chart {
     if (this.#flingFrame) { cancelAnimationFrame(this.#flingFrame); this.#flingFrame = 0 }
     this.#mods = { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey }
     if (event.button !== 0) return
+    this.#touchReadout = false
     if (event.pointerType === "touch") {
       this.#touches.set(event.pointerId, this.#point(event))
       if (this.#touches.size === 2) {
@@ -1722,7 +1728,12 @@ export class Chart {
   #up(event: PointerEvent) {
     const p = this.#point(event)
     this.#touches.delete(event.pointerId)
-    if (event.pointerType === "touch" && this.#drag?.kind === "pan" && !this.#pinch) this.#fling()
+    if (event.pointerType === "touch" && this.#drag?.kind === "pan" && !this.#pinch) {
+      const { x, y } = this.#drag
+      this.#touchReadout = event.type === "pointerup" && Math.hypot(p.x - x, p.y - y) <= 5 && this.#samples.length === 0
+      this.#pointer = this.#touchReadout ? p : null
+      if (!this.#touchReadout) this.#fling()
+    }
     this.#samples = []
     if (this.#pinch) {
       if (this.#touches.size < 2) this.#pinch = null

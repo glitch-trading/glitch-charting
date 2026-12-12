@@ -176,6 +176,13 @@ export const formatVolume = (value: number) => compact.format(value)
 type Parts = { year: number; month: number; day: number; hour: number; minute: number }
 const formatters = new Map<string, Intl.DateTimeFormat>()
 export function dateParts(ms: number, timeZone: string): Parts {
+  if (timeZone === "UTC" && ms >= 0 && ms <= 8.64e15) {
+    const date = new Date(ms)
+    return {
+      year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate(),
+      hour: date.getUTCHours(), minute: date.getUTCMinutes(),
+    }
+  }
   let format = formatters.get(timeZone)
   if (!format) {
     format = new Intl.DateTimeFormat("en-US", {
