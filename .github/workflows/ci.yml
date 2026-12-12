@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   check:
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -24,5 +26,46 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm test
+      - run: rm -rf dist
       - run: pnpm run build
       - run: git diff --exit-code -- dist
+      - id: package
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          mkdir -p package
+          pnpm pack --pack-destination package
+          archive="package/glitch-charting-${version}.tgz"
+          bash scripts/check-package.sh "$archive"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: charting-package
+          path: package/*.tgz
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: charting-package-release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: charting-package
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          archive="glitch-charting-${VERSION}.tgz"
+          if release="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets)"; then
+            jq -e --arg archive "$archive" '
+              .isDraft == false and any(.assets[]; .name == $archive)
+            ' <<< "$release"
+            exit
+          fi
+          gh release create "$tag" "$archive" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Charting $VERSION" --notes "Prebuilt JavaScript, type declarations, React entry point, and stylesheet."
