@@ -27,16 +27,22 @@ pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
 pnpm install --frozen-lockfile --ignore-scripts
 
 cat > smoke.mts <<'TS'
-import { createTradingChart } from "@glitch/charting"
+import { CandleChart, LinePlot, createTradingChart, type Candle, type Interval } from "@glitch/charting"
 import { TradingChart, type TradingChartProps } from "@glitch/charting/react"
 import { strict as assert } from "node:assert"
 import { statSync } from "node:fs"
 
 assert.equal(typeof createTradingChart, "function")
+assert.equal(typeof CandleChart, "function")
+assert.equal(typeof LinePlot, "function")
 assert.equal(typeof TradingChart, "function")
 assert.ok(statSync(new URL(import.meta.resolve("@glitch/charting/styles.css"))).size > 0)
 
 export type ChartBars = TradingChartProps["bars"]
+
+const intervals: Interval[] = ["5m", "15m", "1h", "4h"]
+export const venueChartProps = (candles: Candle[]) =>
+  intervals.map(interval => ({ candles, interval, averages: true } satisfies Parameters<typeof CandleChart>[0]))
 TS
 
 node smoke.mts
