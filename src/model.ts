@@ -49,3 +49,24 @@ export function limitPlot(points: (readonly [number, number] | null)[], buckets 
 
 export type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number | null }
 export type Values = (number | null)[]
+
+export function candleBars(candles: Candle[]): Bar[] {
+  const firstRetained = Math.max(0, candles.length - 2000)
+  const bars: Bar[] = []
+  let previousTime = -Infinity
+  for (const [index, candle] of candles.entries()) {
+    const { open_time_ms: time, open, high, low, close, volume } = candle
+    if (!Number.isFinite(time) || time <= previousTime) {
+      throw new RangeError(`Candle ${index} must have a finite open time in strictly increasing order`)
+    }
+    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+      throw new RangeError(`Candle ${index} must have finite prices`)
+    }
+    if (volume !== null && (!Number.isFinite(volume) || volume < 0)) {
+      throw new RangeError(`Candle ${index} must have null or finite non-negative volume`)
+    }
+    if (index >= firstRetained) bars.push({ time, open, high, low, close, volume })
+    previousTime = time
+  }
+  return bars
+}

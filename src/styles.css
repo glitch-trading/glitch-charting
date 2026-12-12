@@ -28,6 +28,12 @@
   font-family: var(--gc-font);
   font-size: 12px;
 }
+.gc-candle-chart {
+  --gc-up: var(--chart-up, var(--primary, #089981));
+  --gc-down: var(--destructive, #f23645);
+  --gc-palette-1: var(--chart-2, light-dark(#2563eb, #60a5fa));
+  --gc-palette-2: var(--chart-3, light-dark(#d97706, #fbbf24));
+}
 .gc-root *, .gc-root *::before, .gc-root *::after { box-sizing: border-box; }
 .gc-root:fullscreen { padding: 8px; }
 
