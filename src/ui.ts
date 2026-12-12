@@ -22,6 +22,7 @@ export type Feature = typeof FEATURES[number]
 export type TradingChartOptions = {
   bars?: Bar[]
   resolution?: Resolution
+  fixedResolution?: boolean
   resolutions?: Resolution[]
   loadBars?(resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>
   loadMore?(before: number, resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>
@@ -178,14 +179,14 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
   checkConfig(options)
   if (options.locale) setLocale(options.locale)
   if (options.translations) setTranslations(options.translations)
-  const on = (feature: Feature) => options.features?.[feature] !== false
+  const on = (feature: Feature) => options.features?.[feature] !== false && !(feature === "intervals" && options.fixedResolution)
   const styles = CHART_STYLES.filter(item => !options.styles || options.styles.includes(item.style))
   const tools = TOOLS.filter(item => !options.tools || options.tools.includes(item.type))
   const offered = allIndicators.filter(item => !options.indicators || options.indicators.includes(item.id))
   const drawingsOn = on("drawings") && tools.length > 0
   let source = options.bars ?? []
   const base = normalizeResolution(options.resolution ?? inferResolution(source))
-  const savedResolution = options.storageKey ? localStorage.getItem(`${options.storageKey}:resolution`) : null
+  const savedResolution = options.storageKey && !options.fixedResolution ? localStorage.getItem(`${options.storageKey}:resolution`) : null
   let resolution = base
   let bars = source
   let loadToken = 0
@@ -196,7 +197,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
     try { return stored ? (JSON.parse(stored) as string[]).map(normalizeResolution) : ["15", "60", "240", "1D"] }
     catch (error) { console.warn("Ignoring saved favourite timeframes:", error); return ["15", "60", "240", "1D"] }
   })()
-  const available = (r: Resolution) => !!options.loadBars || resolutionMs(r) >= resolutionMs(base)
+  const available = (r: Resolution) => options.fixedResolution ? r === base : !!options.loadBars || resolutionMs(r) >= resolutionMs(base)
   let symbol = options.symbol ?? options.title ?? ""
   let title = options.title ?? options.symbol
   let timeZone = options.timeZone ?? "UTC"
@@ -292,6 +293,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
 
   async function setResolution(next: Resolution) {
     const target = normalizeResolution(next)
+    if (options.fixedResolution && target !== base) throw new RangeError(`timeframe is fixed at ${base}`)
     if (!available(target)) throw new Error(`timeframe ${target} needs bars finer than the base ${base}; pass loadBars to fetch it`)
     const token = ++loadToken
     resolution = target
@@ -302,7 +304,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
     bars = loaded
     exhausted = false
     resubscribe()
-    if (options.storageKey) localStorage.setItem(`${options.storageKey}:resolution`, target)
+    if (options.storageKey && !options.fixedResolution) localStorage.setItem(`${options.storageKey}:resolution`, target)
     options.onResolutionChange?.(target)
     if (replay) setReplay(null)
     chart.setBars([])

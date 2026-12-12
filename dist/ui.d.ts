@@ -8,6 +8,7 @@ export type Feature = typeof FEATURES[number];
 export type TradingChartOptions = {
     bars?: Bar[];
     resolution?: Resolution;
+    fixedResolution?: boolean;
     resolutions?: Resolution[];
     loadBars?(resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>;
     loadMore?(before: number, resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>;
