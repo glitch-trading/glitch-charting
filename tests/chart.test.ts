@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { brickSize, CHART_STYLES, DEFAULT_STATE, duration, parseState, transform } from "../src/chart.ts"
+import { brickSize, CHART_STYLES, clock, closeAt, DEFAULT_STATE, duration, parseState, transform } from "../src/chart.ts"
 import type { Bar } from "../src/model.ts"
 
 const bars: Bar[] = Array.from({ length: 200 }, (_, i) => {
@@ -36,4 +36,37 @@ test("parseState accepts a saved layout and rejects unknown fields, styles, mode
 test("duration formats days, hours and minutes", () => {
   assert.equal(duration(90_000_000 + 5 * 60_000), "1d 1h 5m")
   assert.equal(duration(0), "0m")
+})
+
+test("closeAt aligns a sparser compare series to the latest close at or before a time", () => {
+  const sparse = [{ time: 10, open: 1, high: 1, low: 1, close: 5, volume: null }, { time: 30, open: 1, high: 1, low: 1, close: 7, volume: null }]
+  assert.equal(closeAt(sparse, 5), null)
+  assert.equal(closeAt(sparse, 10), 5)
+  assert.equal(closeAt(sparse, 29), 5)
+  assert.equal(closeAt(sparse, 99), 7)
+})
+
+test("clock formats a bar-close countdown and rejects negative input", () => {
+  assert.equal(clock(65_000), "01:05")
+  assert.equal(clock(3_725_000), "1:02:05")
+  assert.equal(clock(90_000_000), "1d 01:00")
+  assert.throws(() => clock(-1), /non-negative/)
+})
+
+test("indicator instances accept a source, pane and plot styles and reject anything else", () => {
+  const base = { uid: "a", id: "sma", params: {}, visible: true }
+  const state = parseState({ ...DEFAULT_STATE, indicators: [{ ...base, source: "hl2", pane: "own", plots: { sma: { color: "red", width: 2, hidden: false } } }] })
+  assert.equal(state.indicators[0]!.source, "hl2")
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, source: "vwap" }] }), /unknown source/)
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, pane: "left" }] }), /unknown pane/)
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, plots: { sma: { width: 9 } } }] }), /width/)
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, colour: "red" }] }), /unknown indicator fields/)
+  assert.throws(() => parseState({ ...DEFAULT_STATE, magnetMode: "medium" }), /magnet mode/)
+})
+
+test("saved two-symbol indicators must name their symbol, and others must not", () => {
+  const base = { uid: "a", params: {}, visible: true }
+  assert.equal(parseState({ ...DEFAULT_STATE, indicators: [{ ...base, id: "ratio", symbol: "ETH" }] }).indicators[0]!.symbol, "ETH")
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, id: "ratio" }] }), /needs symbol/)
+  assert.throws(() => parseState({ ...DEFAULT_STATE, indicators: [{ ...base, id: "sma", symbol: "ETH" }] }), /takes no symbol/)
 })

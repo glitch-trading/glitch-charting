@@ -24,6 +24,7 @@ export type PriceView = {
     max: number;
     mode: PriceMode;
     base: number;
+    invert?: boolean;
 };
 export declare function priceToY(view: PriceView, top: number, height: number, price: number): number;
 export declare function yToPrice(view: PriceView, top: number, height: number, y: number): number;
@@ -42,6 +43,7 @@ export declare function priceTicks(view: PriceView, height: number, minGap?: num
 }[];
 export declare function decimalsFor(step: number): number;
 export declare function pricePrecision(bars: readonly Bar[]): number;
+export declare function setLocale(next: string): void;
 export declare const formatPrice: (value: number, decimals: number) => string;
 export declare const formatVolume: (value: number) => string;
 type Parts = {

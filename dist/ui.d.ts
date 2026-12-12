@@ -1,0 +1,90 @@
+import { Chart, type ChartState, type ChartStyle, type ChartTheme, type CompareSeries, type Crosshair } from "./chart.ts";
+import { type DrawingStyle, type DrawingType } from "./drawings.ts";
+import { type Translations } from "./i18n.ts";
+import { type Resolution } from "./intervals.ts";
+import type { Bar } from "./model.ts";
+export declare const FEATURES: readonly ["intervals", "ranges", "layouts", "panel", "settings", "compare", "styles", "indicators", "scale", "volume", "magnet", "history", "replay", "fit", "screenshot", "fullscreen", "timezone", "drawings", "legend"];
+export type Feature = typeof FEATURES[number];
+export type TradingChartOptions = {
+    bars?: Bar[];
+    resolution?: Resolution;
+    resolutions?: Resolution[];
+    loadBars?(resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>;
+    loadMore?(before: number, resolution: Resolution, symbol: string): Bar[] | Promise<Bar[]>;
+    subscribe?(symbol: string, resolution: Resolution, onBar: (bar: Bar) => void): () => void;
+    symbol?: string;
+    searchSymbols?(query: string): SymbolResult[] | Promise<SymbolResult[]>;
+    onSymbolChange?(symbol: string): void;
+    toolbarButtons?: {
+        label: string;
+        icon?: string;
+        text?: string;
+        onClick(): void;
+    }[];
+    onCrosshair?(info: Crosshair | null): void;
+    onVisibleRange?(range: {
+        from: number;
+        to: number;
+    }): void;
+    locale?: string;
+    translations?: Translations;
+    onResolutionChange?(resolution: Resolution): void;
+    layoutStore?: LayoutStore;
+    title?: string;
+    compare?: CompareSeries[];
+    defaultState?: Partial<ChartState>;
+    storageKey?: string;
+    timeZone?: string;
+    timeZones?: string[];
+    styles?: ChartStyle[];
+    tools?: DrawingType[];
+    indicators?: string[];
+    features?: Partial<Record<Feature, boolean>>;
+    theme?: Partial<ChartTheme>;
+    height?: number | string;
+    className?: string;
+    onStateChange?(state: ChartState): void;
+};
+export type SavedItem = {
+    id: string;
+    name: string;
+    kind: "layout" | "template";
+    savedAt: number;
+    content: string;
+};
+export type LayoutStore = {
+    list(kind: SavedItem["kind"]): SavedItem[] | Promise<SavedItem[]>;
+    save(item: SavedItem): void | Promise<void>;
+    remove(id: string): void | Promise<void>;
+};
+export declare function localLayoutStore(key?: string): LayoutStore;
+export type SymbolResult = {
+    symbol: string;
+    description?: string;
+    exchange?: string;
+    type?: string;
+};
+export type TradingChartHandle = {
+    chart: Chart;
+    root: HTMLElement;
+    setBars(bars: Bar[]): void;
+    setResolution(resolution: Resolution): Promise<void>;
+    readonly resolution: Resolution;
+    setSymbol(symbol: string): Promise<void>;
+    readonly symbol: string | undefined;
+    setCompare(series: CompareSeries[]): void;
+    setTitle(title: string | undefined): void;
+    setTheme(theme: Partial<ChartTheme>): void;
+    destroy(): void;
+};
+export declare function checkConfig(options: Pick<TradingChartOptions, "styles" | "tools" | "indicators" | "features" | "resolutions" | "resolution" | "searchSymbols" | "loadBars">): void;
+export declare function inferResolution(bars: readonly Bar[]): Resolution;
+export declare function createTradingChart(container: HTMLElement, options?: TradingChartOptions): TradingChartHandle;
+export declare function loadTheme(key: string | null): Partial<ChartTheme>;
+export declare function parseTheme(value: unknown): Partial<ChartTheme>;
+type Templates = Partial<Record<DrawingType, {
+    styles: Record<string, DrawingStyle>;
+    default?: string;
+}>>;
+export declare function parseTemplates(value: unknown): Templates;
+export {};

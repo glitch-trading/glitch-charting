@@ -3,6 +3,7 @@ import test from "node:test"
 import type { Bar } from "../src/model.ts"
 import {
   autoscale, barStep, clampView, indexToTime, indexToX, priceTicks, priceToY, timeTicks, timeToIndex, xToIndex, yToPrice, zoomTime,
+  formatPrice, formatTime, setLocale,
 } from "../src/scale.ts"
 
 const bar = (time: number, close = 100): Bar => ({ time, open: close, high: close, low: close, close, volume: null })
@@ -60,4 +61,13 @@ test("time ticks mark day changes on hourly bars", () => {
   const midnight = ticks.find(tick => tick.index === 24)
   assert.ok(midnight, "expected a tick at the day boundary")
   assert.equal(midnight.major, true)
+})
+
+test("setLocale switches number and month formatting and rejects malformed tags", () => {
+  try {
+    setLocale("de-DE")
+    assert.equal(formatPrice(1234.5, 2), "1.234,50")
+    assert.match(formatTime(Date.UTC(2026, 2, 5), "UTC", false), /Mär/)
+    assert.throws(() => setLocale("not a locale!"), RangeError)
+  } finally { setLocale("en-US") }
 })

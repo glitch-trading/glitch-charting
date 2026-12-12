@@ -45,28 +45,28 @@ export function LinePlot({ lines, label, xLabel, yLabel, centerX = false }: {
       }),
     }
   }, [lines, centerX])
-  if (!plot) return <p className="text-sm text-muted-foreground">No available points for the selected venues.</p>
+  if (!plot) return <p className="gc-note">No available points for the selected venues.</p>
   const { xMin, xMax, yMin, yMax } = plot.domain
   const ticks = [0, 0.25, 0.5, 0.75, 1]
-  return <figure aria-labelledby={title} className="min-w-0">
-    <figcaption id={title} className="sr-only">{label}</figcaption>
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 px-1 text-[10px] tabular-nums text-muted-foreground sm:text-xs">
-      <div className="relative my-2 w-14 whitespace-nowrap text-right">
-        {(yMin === yMax ? [0.5] : ticks).map(t => <span className="absolute right-0 -translate-y-1/2" key={t} style={{ top: `${t * 100}%` }}>
+  return <figure aria-labelledby={title} className="gc-plot">
+    <figcaption id={title} className="gc-sr-only">{label}</figcaption>
+    <div className="gc-plot-grid">
+      <div className="gc-plot-y">
+        {(yMin === yMax ? [0.5] : ticks).map(t => <span key={t} style={{ top: `${t * 100}%` }}>
           {yLabel(yMax - t * (yMax - yMin))}
         </span>)}
       </div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="my-2 h-48 w-full overflow-visible sm:h-64" aria-hidden="true">
-        {ticks.map(t => <path key={t} d={`M0,${t * 100}H100 M${t * 100},0V100`} stroke="var(--border)" vectorEffect="non-scaling-stroke" />)}
-        {centerX && <path d={`M${plot.x(0)},0V100`} stroke="var(--muted-foreground)" vectorEffect="non-scaling-stroke" />}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="gc-plot-svg" aria-hidden="true">
+        {ticks.map(t => <path key={t} d={`M0,${t * 100}H100 M${t * 100},0V100`} stroke="var(--gc-grid)" vectorEffect="non-scaling-stroke" />)}
+        {centerX && <path d={`M${plot.x(0)},0V100`} stroke="var(--gc-text)" vectorEffect="non-scaling-stroke" />}
         {plot.paths.map(line => <g key={line.key} fill="none" stroke={line.color}>
           <path d={line.path} strokeWidth="1.5" strokeDasharray={line.dashed ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
           <path d={line.dots} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </g>)}
       </svg>
-      <div className="col-start-2 relative h-5">
+      <div className="gc-plot-x">
         {(xMin === xMax ? [0.5] : ticks).map(t => <span key={t}
-          className="absolute whitespace-nowrap" style={{ left: `${t * 100}%`, transform: `translateX(-${t * 100}%)` }}>
+          style={{ left: `${t * 100}%`, transform: `translateX(-${t * 100}%)` }}>
           {xLabel(xMin + t * (xMax - xMin))}
         </span>)}
       </div>

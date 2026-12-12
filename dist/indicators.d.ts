@@ -20,7 +20,8 @@ export type IndicatorDefinition = {
     params: Param[];
     levels?: number[];
     range?: [number, number];
-    compute(bars: Bar[], params: Record<string, number>): Output[];
+    needs?: "symbol";
+    compute(bars: Bar[], params: Record<string, number>, other?: Values): Output[];
 };
 type Series = readonly (number | null)[];
 export declare const sma: (src: Series, length: number) => Values;
@@ -32,6 +33,7 @@ export declare const highest: (src: Series, length: number) => Values;
 export declare const lowest: (src: Series, length: number) => Values;
 export declare function trueRange(high: Series, low: Series, close: Series): Values;
 export declare const indicators: readonly IndicatorDefinition[];
+export declare function registerIndicator(definition: IndicatorDefinition): void;
 export declare function indicator(id: string): IndicatorDefinition;
-export declare function computeIndicator(id: string, bars: Bar[], params?: Partial<Record<string, number>>): Output[];
+export declare function computeIndicator(id: string, bars: Bar[], params?: Partial<Record<string, number>>, other?: Values): Output[];
 export {};

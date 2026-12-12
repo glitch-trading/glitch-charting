@@ -73,11 +73,13 @@ export function priceToY(view, top, height, price) {
     const lo = project(view.mode, view.min), hi = project(view.mode, view.max);
     if (hi === lo)
         return top + height / 2;
-    return top + (1 - (project(view.mode, price) - lo) / (hi - lo)) * height;
+    const t = (project(view.mode, price) - lo) / (hi - lo);
+    return top + (view.invert ? t : 1 - t) * height;
 }
 export function yToPrice(view, top, height, y) {
     const lo = project(view.mode, view.min), hi = project(view.mode, view.max);
-    return unproject(view.mode, lo + (1 - (y - top) / height) * (hi - lo));
+    const t = (y - top) / height;
+    return unproject(view.mode, lo + (view.invert ? t : 1 - t) * (hi - lo));
 }
 // Pad the data range by the margins (fractions of the plot height) and avoid a zero-height scale.
 export function autoscale(min, max, mode, base, margins = { top: 0.1, bottom: 0.1 }) {
@@ -106,7 +108,7 @@ export function stretchPrice(view, factor) {
 }
 export function shiftPrice(view, height, dy) {
     const lo = project(view.mode, view.min), hi = project(view.mode, view.max);
-    const delta = dy / height * (hi - lo);
+    const delta = dy / height * (hi - lo) * (view.invert ? -1 : 1);
     return { ...view, min: unproject(view.mode, lo + delta), max: unproject(view.mode, hi + delta) };
 }
 export const toDisplay = (view, price) => view.mode === "percent" ? (price / view.base - 1) * 100 : price;
@@ -156,8 +158,21 @@ export function pricePrecision(bars) {
     }
     return Math.min(8, decimals);
 }
-export const formatPrice = (value, decimals) => value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+// Display locale for numbers and month names. Date parts are always parsed from en-US output, which is numeric.
+let locale = "en-US";
+let compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
+let MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function setLocale(next) {
+    // getCanonicalLocales throws a RangeError on a malformed tag, which is the rejection we want.
+    const [canonical] = Intl.getCanonicalLocales(next);
+    if (!canonical)
+        throw new Error(`invalid locale ${next}`);
+    locale = canonical;
+    compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
+    const month = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+    MONTHS = Array.from({ length: 12 }, (_, i) => month.format(Date.UTC(2000, i, 1)));
+}
+export const formatPrice = (value, decimals) => value.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 export const formatVolume = (value) => compact.format(value);
 const formatters = new Map();
 export function dateParts(ms, timeZone) {
@@ -174,7 +189,6 @@ export function dateParts(ms, timeZone) {
             parts[part.type] = Number(part.value);
     return { year: parts.year, month: parts.month, day: parts.day, hour: parts.hour, minute: parts.minute };
 }
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n) => String(n).padStart(2, "0");
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const STEPS = [MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 30 * DAY, 91 * DAY, 365 * DAY];
