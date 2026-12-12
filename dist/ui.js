@@ -121,14 +121,14 @@ export function createTradingChart(container, options = {}) {
         setLocale(options.locale);
     if (options.translations)
         setTranslations(options.translations);
-    const on = (feature) => options.features?.[feature] !== false;
+    const on = (feature) => options.features?.[feature] !== false && !(feature === "intervals" && options.fixedResolution);
     const styles = CHART_STYLES.filter(item => !options.styles || options.styles.includes(item.style));
     const tools = TOOLS.filter(item => !options.tools || options.tools.includes(item.type));
     const offered = allIndicators.filter(item => !options.indicators || options.indicators.includes(item.id));
     const drawingsOn = on("drawings") && tools.length > 0;
     let source = options.bars ?? [];
     const base = normalizeResolution(options.resolution ?? inferResolution(source));
-    const savedResolution = options.storageKey ? localStorage.getItem(`${options.storageKey}:resolution`) : null;
+    const savedResolution = options.storageKey && !options.fixedResolution ? localStorage.getItem(`${options.storageKey}:resolution`) : null;
     let resolution = base;
     let bars = source;
     let loadToken = 0;
@@ -144,7 +144,7 @@ export function createTradingChart(container, options = {}) {
             return ["15", "60", "240", "1D"];
         }
     })();
-    const available = (r) => !!options.loadBars || resolutionMs(r) >= resolutionMs(base);
+    const available = (r) => options.fixedResolution ? r === base : !!options.loadBars || resolutionMs(r) >= resolutionMs(base);
     let symbol = options.symbol ?? options.title ?? "";
     let title = options.title ?? options.symbol;
     let timeZone = options.timeZone ?? "UTC";
@@ -243,6 +243,8 @@ export function createTradingChart(container, options = {}) {
     };
     async function setResolution(next) {
         const target = normalizeResolution(next);
+        if (options.fixedResolution && target !== base)
+            throw new RangeError(`timeframe is fixed at ${base}`);
         if (!available(target))
             throw new Error(`timeframe ${target} needs bars finer than the base ${base}; pass loadBars to fetch it`);
         const token = ++loadToken;
@@ -255,7 +257,7 @@ export function createTradingChart(container, options = {}) {
         bars = loaded;
         exhausted = false;
         resubscribe();
-        if (options.storageKey)
+        if (options.storageKey && !options.fixedResolution)
             localStorage.setItem(`${options.storageKey}:resolution`, target);
         options.onResolutionChange?.(target);
         if (replay)

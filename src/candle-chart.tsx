@@ -23,7 +23,7 @@ export function CandleChart({ candles, interval, averages }: { candles: Candle[]
   }, [averages, interval])
 
   return <>
-    <TradingChart key={interval} ref={handle} bars={bars} title={interval} resolution={interval}
+    <TradingChart key={interval} ref={handle} bars={bars} title={interval} resolution={interval} fixedResolution
       height="clamp(335px, 60vh, 480px)" className="gc-candle-chart" storageKey="glitch-chart-layout" />
     {source > 0 && <p className="gc-note">Source data as of {time(source)}</p>}
   </>

@@ -21,5 +21,5 @@ export function CandleChart({ candles, interval, averages }) {
         if (!averages)
             smas.forEach(item => chart.removeIndicator(item.uid));
     }, [averages, interval]);
-    return _jsxs(_Fragment, { children: [_jsx(TradingChart, { ref: handle, bars: bars, title: interval, resolution: interval, height: "clamp(335px, 60vh, 480px)", className: "gc-candle-chart", storageKey: "glitch-chart-layout" }, interval), source > 0 && _jsxs("p", { className: "gc-note", children: ["Source data as of ", time(source)] })] });
+    return _jsxs(_Fragment, { children: [_jsx(TradingChart, { ref: handle, bars: bars, title: interval, resolution: interval, fixedResolution: true, height: "clamp(335px, 60vh, 480px)", className: "gc-candle-chart", storageKey: "glitch-chart-layout" }, interval), source > 0 && _jsxs("p", { className: "gc-note", children: ["Source data as of ", time(source)] })] });
 }
