@@ -15,11 +15,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "oxlint",
+    "lint": "oxlint src tests",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
-    "lightweight-charts": "5.0.9"
+    "@phosphor-icons/react": "2.1.10"
   },
   "peerDependencies": {
     "react": "^19.3.1"

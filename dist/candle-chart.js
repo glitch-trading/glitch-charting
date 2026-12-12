@@ -1,65 +1,24 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, } from "lightweight-charts";
-import { number, rollingAverage, time } from "./model.js";
-const intervalMs = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000 };
-const chartTime = (ms) => Math.floor(ms / 1000);
+import { useEffect, useMemo, useRef } from "react";
+import { time } from "./model.js";
+import { TradingChart } from "./trading-chart.js";
+const AVERAGES = [10, 30];
+// The dashboard's original API, kept so hosts can upgrade without changes. New code can use TradingChart directly.
 export function CandleChart({ candles, interval, averages }) {
-    const container = useRef(null);
-    const chartRef = useRef(null);
-    const [picked, setPicked] = useState();
-    const sorted = useMemo(() => [...new Map(candles.map(item => [chartTime(item.open_time_ms), item])).values()]
-        .sort((a, b) => a.open_time_ms - b.open_time_ms).slice(-2000), [candles]);
-    const displayed = sorted.find(candle => chartTime(candle.open_time_ms) === picked) ?? sorted.at(-1);
+    const chart = useRef(null);
+    const bars = useMemo(() => [...new Map(candles.map(candle => [candle.open_time_ms, candle])).values()]
+        .sort((a, b) => a.open_time_ms - b.open_time_ms).slice(-2000)
+        .map(({ open_time_ms, open, high, low, close, volume }) => ({ time: open_time_ms, open, high, low, close, volume })), [candles]);
+    const source = candles.reduce((latest, candle) => Math.max(latest, candle.source_time_ms), 0);
     useEffect(() => {
-        if (!container.current)
+        const current = chart.current;
+        if (!current)
             return;
-        const palette = getComputedStyle(container.current);
-        const color = (token) => palette.getPropertyValue(token).trim();
-        const up = color("--primary");
-        const down = color("--destructive");
-        const border = color("--border");
-        const chart = createChart(container.current, {
-            autoSize: true,
-            layout: { background: { type: ColorType.Solid, color: color("--card") }, textColor: color("--muted-foreground"), fontFamily: palette.fontFamily, attributionLogo: true },
-            grid: { vertLines: { color: border }, horzLines: { color: border } },
-            timeScale: { timeVisible: true, secondsVisible: false, borderColor: border },
-            rightPriceScale: { borderColor: border, scaleMargins: { top: 0.1, bottom: 0.27 } },
-        });
-        const price = chart.addSeries(CandlestickSeries, {
-            upColor: up, downColor: down, borderVisible: false, wickUpColor: up, wickDownColor: down,
-        });
-        const volume = chart.addSeries(HistogramSeries, {
-            priceScaleId: "", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false,
-        });
-        volume.priceScale().applyOptions({ scaleMargins: { top: 0.77, bottom: 0 } });
-        const averages = ["--chart-2", "--chart-3"].map(token => chart.addSeries(LineSeries, { color: color(token), lineWidth: 1, lastValueVisible: false, priceLineVisible: false }));
-        chart.subscribeCrosshairMove((event) => setPicked(typeof event.time === "number" ? event.time : undefined));
-        chartRef.current = { chart, price, volume, averages, fitted: false, up, down };
-        return () => { chartRef.current = null; chart.remove(); };
-    }, []);
-    useEffect(() => {
-        const state = chartRef.current;
-        if (!state)
-            return;
-        state.price.setData(sorted.map(candle => ({ time: chartTime(candle.open_time_ms), ...candle })));
-        state.volume.setData(sorted.map(candle => ({
-            time: chartTime(candle.open_time_ms),
-            ...(candle.volume === null ? {} : { value: candle.volume, color: candle.close >= candle.open ? state.up : state.down }),
-        })));
-        state.averages.forEach((series, index) => {
-            series.applyOptions({ visible: averages });
-            if (!averages)
-                return;
-            const values = rollingAverage(sorted, index === 0 ? 10 : 30, intervalMs[interval]);
-            series.setData(sorted.map((candle, i) => ({
-                time: chartTime(candle.open_time_ms), ...(values[i] === null ? {} : { value: values[i] }),
-            })));
-        });
-        if (!state.fitted && sorted.length) {
-            state.chart.timeScale().fitContent();
-            state.fitted = true;
-        }
-    }, [sorted, interval, averages]);
-    return _jsxs(_Fragment, { children: [displayed && _jsxs("div", { className: "flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground", children: [_jsx("span", { children: time(displayed.open_time_ms) }), _jsxs("span", { children: ["O ", number(displayed.open)] }), _jsxs("span", { children: ["H ", number(displayed.high)] }), _jsxs("span", { children: ["L ", number(displayed.low)] }), _jsxs("span", { children: ["C ", number(displayed.close)] }), _jsxs("span", { children: ["Volume ", number(displayed.volume)] }), _jsxs("span", { children: ["Source ", time(displayed.source_time_ms)] })] }), _jsx("div", { className: "h-[335px] w-full sm:h-[480px]", ref: container, "aria-label": "Candlestick and volume chart" }), averages && _jsxs("p", { className: "text-xs text-muted-foreground", children: [_jsx("span", { className: "text-chart-2", children: "SMA 10" }), " \u00B7 ", _jsx("span", { className: "text-chart-3", children: "SMA 30" })] }), _jsxs("p", { className: "text-xs text-muted-foreground", children: ["TradingView Lightweight Charts\u2122 \u00B7 Copyright \u00A9 2025 ", _jsx("a", { className: "underline underline-offset-2", href: "https://www.tradingview.com/", target: "_blank", rel: "noreferrer", children: "TradingView, Inc." }), " \u00B7 ", _jsx("a", { className: "underline underline-offset-2", href: "/tradingview-license.txt", children: "Apache-2.0" })] })] });
+        const smas = current.state.indicators.filter(item => item.id === "sma" && AVERAGES.includes(item.params.length ?? 0));
+        if (averages && !smas.length)
+            AVERAGES.forEach(length => current.addIndicator("sma", { length }));
+        if (!averages)
+            smas.forEach(item => current.removeIndicator(item.uid));
+    }, [averages]);
+    return _jsxs(_Fragment, { children: [_jsx(TradingChart, { ref: chart, bars: bars, title: interval, className: "h-[335px] sm:h-[480px]", storageKey: "glitch-chart-layout" }), source > 0 && _jsxs("p", { className: "text-xs text-muted-foreground", children: ["Source data as of ", time(source)] })] });
 }

@@ -47,3 +47,8 @@ export function limitPlot(points: (readonly [number, number] | null)[], buckets 
   }
   return result
 }
+
+// Renderer-neutral bar. `time` is the bar's open time in epoch milliseconds.
+export type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number | null }
+// One value per input bar, null where the value is undefined (warm-up, gaps).
+export type Values = (number | null)[]
