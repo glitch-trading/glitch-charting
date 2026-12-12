@@ -27,8 +27,9 @@ pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
 pnpm install --frozen-lockfile --ignore-scripts
 
 cat > smoke.mts <<'TS'
-import { CandleChart, LinePlot, createTradingChart, type Candle, type Interval } from "@glitch/charting"
-import { TradingChart, type TradingChartProps } from "@glitch/charting/react"
+import { CandleChart, Chart, LinePlot, createTradingChart, type Candle, type Interval } from "@glitch/charting"
+import { Chart as CoreChart } from "@glitch/charting/core"
+import { CandleChart as ReactCandleChart, LinePlot as ReactLinePlot, TradingChart, type TradingChartProps } from "@glitch/charting/react"
 import { strict as assert } from "node:assert"
 import { statSync } from "node:fs"
 
@@ -36,6 +37,7 @@ assert.equal(typeof createTradingChart, "function")
 assert.equal(typeof CandleChart, "function")
 assert.equal(typeof LinePlot, "function")
 assert.equal(typeof TradingChart, "function")
+assert.deepEqual([CandleChart, LinePlot, Chart], [ReactCandleChart, ReactLinePlot, CoreChart])
 assert.ok(statSync(new URL(import.meta.resolve("@glitch/charting/styles.css"))).size > 0)
 
 export type ChartBars = TradingChartProps["bars"]
