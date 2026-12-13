@@ -95,7 +95,8 @@ const lows = (bars: Bar[]) => bars.map(bar => bar.low)
 const hl2 = (bars: Bar[]) => bars.map(bar => (bar.high + bar.low) / 2)
 const hlc3 = (bars: Bar[]) => bars.map(bar => (bar.high + bar.low + bar.close) / 3)
 const volumes = (bars: Bar[]) => bars.map(bar => bar.volume ?? 0)
-const atrOf = (bars: Bar[], length: number) => rma(trueRange(highs(bars), lows(bars), closes(bars)), length)
+const trueRangeOf = (bars: Bar[]) => trueRange(highs(bars), lows(bars), closes(bars))
+const atrOf = (bars: Bar[], length: number) => rma(trueRangeOf(bars), length)
 const change = (src: Series, length = 1): Values => src.map((value, i) => {
   const prev = src[i - length]
   return value == null || prev == null ? null : value - prev
@@ -242,7 +243,7 @@ function adx(bars: Bar[], length: number, smoothing: number) {
     const down = prev.low - bar.low
     return down > up && down > 0 ? down : 0
   })
-  const tr = rma(trueRange(highs(bars), lows(bars), closes(bars)).map((v, i) => i === 0 ? null : v), length)
+  const tr = rma(trueRangeOf(bars).map((v, i) => i === 0 ? null : v), length)
   const plus = zip(rma(plusDm, length), tr, (dm, t) => ratio(100 * dm, t))
   const minus = zip(rma(minusDm, length), tr, (dm, t) => ratio(100 * dm, t))
   const dx = zip(plus, minus, (p, m) => p + m === 0 ? 0 : 100 * Math.abs(p - m) / (p + m))
@@ -805,7 +806,7 @@ const builtIn: IndicatorDefinition[] = [
     params: [length(7, "fast", "Fast length"), length(14, "middle", "Middle length"), length(28, "slow", "Slow length")],
     compute: (bars, p) => {
       const pressure = bars.map((bar, i) => bar.close - Math.min(bar.low, bars[i - 1]?.close ?? bar.low))
-      const tr = trueRange(highs(bars), lows(bars), closes(bars))
+      const tr = trueRangeOf(bars)
       const average = (key: string) => zip(rolling(pressure, get(p, key), sum), rolling(tr, get(p, key), sum), ratio)
       return [line("uo", "UO", zip(zip(average("fast"), average("middle"), (f, m) => 4 * f + 2 * m), average("slow"), (fm, s) => 100 * (fm + s) / 7))]
     },
@@ -851,7 +852,7 @@ const builtIn: IndicatorDefinition[] = [
     compute: (bars, p) => {
       const n = get(p, "length")
       const movement = (fn: (bar: Bar, prev: Bar) => number): Values => bars.map((bar, i) => i === 0 ? null : fn(bar, bars[i - 1]))
-      const tr = rolling(trueRange(highs(bars), lows(bars), closes(bars)).map((v, i) => i === 0 ? null : v), n, sum)
+      const tr = rolling(trueRangeOf(bars).map((v, i) => i === 0 ? null : v), n, sum)
       const vi = (values: Values) => zip(rolling(values, n, sum), tr, ratio)
       return [
         line("plus", "+VI", vi(movement((bar, prev) => Math.abs(bar.high - prev.low)))),
@@ -895,7 +896,7 @@ const builtIn: IndicatorDefinition[] = [
     compute: (bars, p) => {
       const n = get(p, "length")
       const range = zip(highest(highs(bars), n), lowest(lows(bars), n), (h, l) => h - l)
-      const tr = rolling(trueRange(highs(bars), lows(bars), closes(bars)), n, sum)
+      const tr = rolling(trueRangeOf(bars), n, sum)
       return [line("chop", "CHOP", zip(tr, range, (t, r) => r === 0 ? null : 100 * Math.log10(t / r) / Math.log10(n)))]
     },
   },
