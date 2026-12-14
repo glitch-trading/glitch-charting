@@ -36,7 +36,10 @@ export function resolutionMs(resolution: Resolution) {
 }
 
 export function bucketStart(time: number, resolution: Resolution) {
-  const { count, unit } = parseResolution(resolution)
+  return parsedBucketStart(time, parseResolution(resolution))
+}
+
+function parsedBucketStart(time: number, { count, unit }: ParsedResolution) {
   if (unit === "M") {
     const date = new Date(time)
     const months = date.getUTCFullYear() * 12 + date.getUTCMonth()
@@ -48,14 +51,16 @@ export function bucketStart(time: number, resolution: Resolution) {
     const size = count * UNITS.W
     return monday + Math.floor((time - monday) / size) * size
   }
-  const size = count * (unit === "m" ? UNITS.m : UNITS[unit])
+  const size = count * UNITS[unit]
   return Math.floor(time / size) * size
 }
 
 export function resample(bars: readonly Bar[], resolution: Resolution): Bar[] {
+  if (bars.length === 0) return []
+  const parsed = parseResolution(resolution)
   const out: Bar[] = []
   for (const bar of bars) {
-    const time = bucketStart(bar.time, resolution)
+    const time = parsedBucketStart(bar.time, parsed)
     const last = out.at(-1)
     if (last && time < last.time) throw new Error("bars must be sorted by time to resample")
     if (last && last.time === time) {

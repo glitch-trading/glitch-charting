@@ -38,6 +38,14 @@ test("resample folds OHLCV into the coarser bucket", () => {
   assert.throws(() => resample([bars[2]!, bars[0]!], "5"), /sorted/)
 })
 
+test("resample validates the timeframe only when there are bars", () => {
+  const bar: Bar = { time: Date.UTC(2026, 11, 9), open: 10, high: 12, low: 9, close: 11, volume: null }
+  assert.deepEqual(resample([], "invalid"), [])
+  assert.throws(() => resample([bar], "invalid"), /invalid timeframe/)
+  assert.deepEqual(resample([bar], "1W"), [{ ...bar, time: Date.UTC(2026, 11, 7) }])
+  assert.deepEqual(resample([bar], "3M"), [{ ...bar, time: Date.UTC(2026, 9, 1) }])
+})
+
 test("YTD starts on January 1st and unknown ranges are rejected", () => {
   assert.equal(rangeStart("YTD", Date.UTC(2026, 6, 4)), Date.UTC(2026, 0, 1))
   assert.throws(() => rangeStart("2Q" as never, 0), /unknown range/)
