@@ -56,11 +56,10 @@ function parsedBucketStart(time: number, { count, unit }: ParsedResolution) {
 }
 
 export function resample(bars: readonly Bar[], resolution: Resolution): Bar[] {
-  if (bars.length === 0) return []
-  const parsed = parseResolution(resolution)
+  let parsed: ParsedResolution | undefined
   const out: Bar[] = []
   for (const bar of bars) {
-    const time = parsedBucketStart(bar.time, parsed)
+    const time = parsedBucketStart(bar.time, parsed ??= parseResolution(resolution))
     const last = out.at(-1)
     if (last && time < last.time) throw new Error("bars must be sorted by time to resample")
     if (last && last.time === time) {

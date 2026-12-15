@@ -17,6 +17,12 @@ test("timeframe shorthand rejects nonsense", () => {
   for (const bad of ["", "0", "abc", "4x", "-5"]) assert.throws(() => normalizeResolution(bad), /invalid timeframe/)
 })
 
+test("bucketStart rejects invalid timeframes and accepts the maximum count", () => {
+  assert.throws(() => bucketStart(0, "x"), /invalid timeframe/)
+  assert.equal(bucketStart(100_000_001, "100000S"), 100_000_000)
+  assert.throws(() => bucketStart(0, "100001S"), /invalid timeframe/)
+})
+
 test("weeks start on Monday and months on the 1st, in UTC", () => {
   const wednesday = Date.UTC(2026, 11, 9, 15)
   assert.equal(bucketStart(wednesday, "1W"), Date.UTC(2026, 11, 7))
@@ -40,7 +46,10 @@ test("resample folds OHLCV into the coarser bucket", () => {
 
 test("resample validates the timeframe only when there are bars", () => {
   const bar: Bar = { time: Date.UTC(2026, 11, 9), open: 10, high: 12, low: 9, close: 11, volume: null }
-  assert.deepEqual(resample([], "invalid"), [])
+  const empty: Bar[] = []
+  const result = resample(empty, "invalid")
+  assert.deepEqual(result, [])
+  assert.notEqual(result, empty)
   assert.throws(() => resample([bar], "invalid"), /invalid timeframe/)
   assert.deepEqual(resample([bar], "1W"), [{ ...bar, time: Date.UTC(2026, 11, 7) }])
   assert.deepEqual(resample([bar], "3M"), [{ ...bar, time: Date.UTC(2026, 9, 1) }])
